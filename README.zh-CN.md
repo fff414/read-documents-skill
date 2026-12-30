@@ -106,6 +106,8 @@ node scripts/strictcheck.mjs   # 对抗性回归：144 通过 / 0 失败，约 3
 - docx 页眉/页脚、文本框内容不读；docx 图片内容读不出（只有文字）。PDF 按整页文字抽取（若页眉/页脚在页面文本里会一起出现）；扫描件/纯图 PDF 会有空白警告。不加 `--ocr` 时会提示改用 OCR 流程或先预处理；加 `--ocr` 时只对没有文字层的页用 Windows 内置 OCR（输出标 `[OCR]`，可能有识别错误，准确度取决于语言包与扫描质量）。OCR 只支持 PDF。
 - `.doc/.xls/.ppt/.wps`、`.pptx` 不支持；报错会提示另存为 `.docx` / `.xlsx`、PDF 或导出文字（需要格式转换或看版面时用官方 `office` 技能）。
 - xlsx 无缓存值的公式显示为空；合并区域只在左上角有值；日期带 `00:00:00`。
+- **调试点**：设 `READ_DOC_DEBUG=1` 时，会把 worker 失败、CSV/TSV `output-budget` 截断回退、docx 嵌套表/drawing 等改用 Python 重读的原因输出到 stderr；默认输出不变。
+- **docx 回退性能**：内置 worker 不可用，或 docx 含嵌套表/drawing 时会改用 Python（python-docx），复杂文档会明显慢于 worker 路径；大文档优先用 `--offset` / `--limit`。
 - **性能**：
   - 普通分页时 PDF 只抽取请求窗口内的页；`--grep` / `--raw` 才抽全页。装了 `pypdfium2` 时用 PDFium 抽取（通常快很多），否则回退 `pypdf`；两个引擎的空白/换行/阅读顺序可能略有差异。
   - 普通分页时 xlsx 只把窗口内的行转字符串并序列化进 JSON；但仍会流式遍历全表计数；`--sheet 工作表名` 可跳过其它工作表。**省内存，但不保证明显提速**。

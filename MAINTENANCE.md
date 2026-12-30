@@ -42,6 +42,7 @@ scripts/bin/licenses/           MIT LICENSE + NOTICE
 - worker 的 `--version` 当前打印 `dsh-ops-worker 0.5.13`，但该字符串可能滞后于包版本；判断版本仍以 SHA256 和 `provenance.json` / 包 `package.json` 的 `version` 为准。
 - 如果将来 DSH 本体大改：技能自带 worker 是独立 exe，**不受 DSH 插件门禁影响**，读文档仍可用；`selfcheck.mjs` 第 6 节会打印当前 DSH 版本是否落在 profile 里 dsh-ops 的 `engines.dsh` 范围内（只提示，不算失败）。
 - **`selfcheck.mjs` 第 6 节还做**：自带 exe 与 `provenance.json` 的 sha256 校验；扫描 profile 里的 worker，只有版本比自带新才算失败并提示同步；旧版本、同版本不同哈希、版本未知的候选只提示、不自动同步。
+- **回退调试**：设 `READ_DOC_DEBUG=1` 时，`read-doc.mjs` 会把 worker 失败、CSV/TSV partial/`output-budget` 截断、docx nested table/drawing 等改用 Python 重读的原因打印到 stderr；默认静默回退。
 
 ## 同步新版 worker
 

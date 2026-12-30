@@ -32,6 +32,8 @@ node "$HOME/.agents/skills/read-documents/scripts/selfcheck.mjs"
 
 - worker 是随技能打包的独立 exe（`scripts\bin\dsh-ops-worker.exe`，来自 dsh-ops 0.5.13，MIT，SHA256 记在 `provenance.json`），卸载/升级 dsh-ops 插件不影响它。
 - 设环境变量 `READ_DOC_NO_WORKER=1` 可完全禁用内置 worker，只走 Python 回退；校验 worker 见 `scripts/verify-worker.mjs` 与 `SECURITY.md`。
+- 排查回退：设环境变量 `READ_DOC_DEBUG=1` 会把 worker 失败、CSV/TSV partial/`output-budget` 截断、docx 嵌套表/drawing 等改用 Python 重读的原因输出到 stderr；默认不输出。
+- 性能预期：docx 走 Python 回退（遇到嵌套表/drawing、worker 缺失或设了 `READ_DOC_NO_WORKER=1`）时由 python-docx 解析，复杂文档会明显慢于 worker 快路径；大文档优先用 `--offset` / `--limit`。
 - 可选 `--ocr` 不新增 Python 依赖：调用系统 Windows PowerShell 5.1 的 Windows.Data.Pdf + Windows.Media.Ocr；需要系统安装 OCR 语言包（默认优先 `zh-Hans-CN`，可用环境变量 `READ_DOC_OCR_LANG` 指定）。
 
 ## 怎么用
