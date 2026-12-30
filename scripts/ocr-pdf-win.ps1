@@ -77,12 +77,12 @@ try {
       # Render at higher resolution for small text; cap width to keep OCR memory reasonable.
       $pageW = [double]$page.Size.Width
       $pageH = [double]$page.Size.Height
-      if ($pageW -le 0 -or $pageH -le 0) {
-        Await-Action ($page.RenderToStreamAsync($stream))
-      } else {
+      $maxDim = [double][Windows.Media.Ocr.OcrEngine]::MaxImageDimension
+      $targetW = 0.0
+      $targetH = 0.0
+      if ($pageW -gt 0 -and $pageH -gt 0) {
         $targetW = [double][Math]::Min(2600, [Math]::Max(1800, [Math]::Round($pageW * 2.5)))
         $targetH = [double][Math]::Max(1, [Math]::Round($targetW * ($pageH / $pageW)))
-        $maxDim = [double][Windows.Media.Ocr.OcrEngine]::MaxImageDimension
         if ($maxDim -gt 0) {
           $scale = [Math]::Min(1.0, [Math]::Min($maxDim / $targetW, $maxDim / $targetH))
           if ($scale -lt 1.0) {
@@ -90,14 +90,37 @@ try {
             $targetH = [Math]::Max(1, [Math]::Floor($targetH * $scale))
           }
         }
-        $renderOptions = New-Object Windows.Data.Pdf.PdfPageRenderOptions
-        $renderOptions.DestinationWidth = [uint32]$targetW
-        $renderOptions.DestinationHeight = [uint32]$targetH
-        Await-Action ($page.RenderToStreamAsync($stream, $renderOptions))
       }
-      $stream.Seek(0)
-      $decoder = Await-Result ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
-      $bitmap = Await-Result ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
+      # Windows.Data.Pdf may apply the system DPI scale (e.g. 1.5x) to the requested
+      # size. Decode, check the real pixel dimensions, and shrink/re-render if needed.
+      for ($attempt = 0; $attempt -lt 4; $attempt++) {
+        if ($attempt -gt 0) {
+          if ($null -ne $bitmap) { try { $bitmap.Dispose() } catch {}; $bitmap = $null }
+          if ($null -ne $stream) { try { $stream.Dispose() } catch {}; $stream = $null }
+          $stream = New-Object Windows.Storage.Streams.InMemoryRandomAccessStream
+        }
+        if ($targetW -le 0 -or $targetH -le 0) {
+          Await-Action ($page.RenderToStreamAsync($stream))
+        } else {
+          $renderOptions = New-Object Windows.Data.Pdf.PdfPageRenderOptions
+          $renderOptions.DestinationWidth = [uint32][Math]::Max(1, [Math]::Round($targetW))
+          $renderOptions.DestinationHeight = [uint32][Math]::Max(1, [Math]::Round($targetH))
+          Await-Action ($page.RenderToStreamAsync($stream, $renderOptions))
+        }
+        $stream.Seek(0)
+        $decoder = Await-Result ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
+        $bitmap = Await-Result ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
+        $pixelW = [double]$bitmap.PixelWidth
+        $pixelH = [double]$bitmap.PixelHeight
+        if ($maxDim -le 0 -or ($pixelW -le $maxDim -and $pixelH -le $maxDim)) { break }
+        if ($targetW -le 0 -or $targetH -le 0) { break }
+        $shrink = [Math]::Min(($maxDim * 0.98) / $pixelW, ($maxDim * 0.98) / $pixelH)
+        $targetW = [Math]::Max(1, [Math]::Floor($targetW * $shrink))
+        $targetH = [Math]::Max(1, [Math]::Floor($targetH * $shrink))
+      }
+      if ($maxDim -gt 0 -and ([double]$bitmap.PixelWidth -gt $maxDim -or [double]$bitmap.PixelHeight -gt $maxDim)) {
+        throw "页面图像超过 Windows OCR 最大尺寸（$($bitmap.PixelWidth)x$($bitmap.PixelHeight) > $maxDim）"
+      }
       $ocr = Await-Result ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult])
       $lines = @()
       foreach ($line in $ocr.Lines) {
