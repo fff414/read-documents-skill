@@ -984,6 +984,8 @@ console.log('[read-doc] ' + path.basename(target));
   if (data.kind === 'pdf' && meta.ocrRequested) {
     if (meta.ocrAttempted) {
       console.log('OCR: ' + (meta.ocrEngine || 'windows-ocr') + '（' + (meta.ocrLanguage || '?') + '），识别页: ' + (meta.ocrPages || []).join('、') + '；[OCR] 行是 OCR 文本，可能有识别错误。');
+    } else if (!(data.items || []).length) {
+      console.log('OCR: 当前窗口没有可检查的页（可能 --offset 超出范围），未调用 OCR。');
     } else {
       console.log('OCR: 所有已读页已有可提取文字，未调用 OCR。');
     }
