@@ -28,6 +28,7 @@ scripts/bin/licenses/           MIT LICENSE + NOTICE
 - **worker 处理**：`.docx` / `.csv` / `.tsv`；`.pdf` / `.xlsx` / `.xlsm` 走 python。
 - **自动回退 python 的条件**：worker 不可用、第一页失败或 `READ_DOC_NO_WORKER=1`；docx 报 `partial` 且原因是 `nested table` / `drawing`；csv/tsv 报 `partial`（非 UTF-8 的 `ERR_INVALID_ENCODING`，或输出超预算 `pageComplete=false` / `output-budget`）。
 - **依赖版本（测试环境）**：python-docx 1.2.0、pypdf 6.21.4、pypdfium2 5.16.1（可选，优先使用；未装/失败回退 pypdf）、openpyxl 3.1.5；Node 24.22.3（脚本用 `.mjs` + `fs.rmSync`，建议 Node ≥18）。测试另装 Pillow 12.3.0（`requirements-dev.txt`，只用于生成合成 OCR 图片 PDF，不是运行时依赖）。
+- 跑 `strictcheck.mjs` 前先安装测试依赖：`pip install -r requirements-dev.txt`（包含 `requirements.txt` + Pillow）。
 
 ## 和 ops 插件的关系
 

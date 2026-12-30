@@ -20,7 +20,7 @@
 - **Full-text search**: `--grep KEYWORD` prints matching items with one context item before and after; case-insensitive.
 - **Safe merged-cell deduplication**: the Python docx fallback deduplicates by the underlying `<w:tc>` object, so only repeated cells of the same merged cell are removed; adjacent identical independent cells are preserved. `--no-dedup` shows the raw rows.
 - **Quiet and read-only**: target files are never written; temporary files are deleted after use.
-- **Relationship to the official `office` skill**: the official `office` skill is the primary general Office toolkit (its Python libraries and `document_*` tools can read text too, plus render/convert/edit/recalculate). This skill is an optional lightweight read-only helper for quick paginated text lookup and `--grep`; legacy formats, `.pptx`, scanned/image-only PDFs, layout/charts/rendering/editing belong to `office`; plain text/code belongs to the built-in `read` tool.
+- **Relationship to the official `office` skill**: the official `office` skill is the primary general Office toolkit (its Python libraries and `document_*` tools can read text too, plus render/convert/edit/recalculate). This skill is an optional lightweight read-only helper for quick paginated text lookup and `--grep`, plus optional plain-text OCR for text-less PDF pages; legacy formats, `.pptx`, layout/charts/rendering/editing, and scan OCR requiring layout/tables belong to `office`; plain text/code belongs to the built-in `read` tool.
 
 ## Installation
 
@@ -96,13 +96,13 @@ node scripts/selfcheck.mjs     # ~1.5–2 s; 19 pass / 0 fail when external samp
 node scripts/strictcheck.mjs   # adversarial regression: 144 pass / 0 fail, ~30–60 s; creates and removes its own fixtures
 ```
 
-`selfcheck` skips docx/pdf sample tests when no samples are provided. Set `READ_DOC_TEST_DOCX` and `READ_DOC_TEST_PDF` to local real files to additionally verify sample reads and `--grep`.
+`selfcheck` skips docx/pdf sample tests when no samples are provided. Set `READ_DOC_TEST_DOCX` and `READ_DOC_TEST_PDF` to local real files to additionally verify sample reads and `--grep`. `strictcheck` needs test-only Pillow: install with `pip install -r requirements-dev.txt` before running it (CI uses the same file).
 
 ## Security and verification
 
 - The bundled worker is an **unsigned**, unmodified upstream `dsh-ops` binary; `node scripts/verify-worker.mjs` checks it against `scripts/bin/provenance.json`, and `--upstream <extracted worker>` cross-checks it against the official upstream release artifact. See [SECURITY.md](SECURITY.md) for the exact steps and upstream hash.
 - Set `READ_DOC_NO_WORKER=1` to disable the bundled worker and use the Python fallback only.
-- Python dependencies are pinned in `requirements.txt`; CI runs with those exact versions.
+- Runtime Python dependencies are pinned in `requirements.txt`; CI installs `requirements-dev.txt`, which uses those exact runtime versions plus test-only Pillow.
 
 ## Known limitations
 
@@ -113,7 +113,7 @@ node scripts/strictcheck.mjs   # adversarial regression: 144 pass / 0 fail, ~30�
   - For normal pagination, PDF extracts only pages in the requested window; `--grep` / `--raw` extract all pages. When `pypdfium2` is installed, text extraction uses PDFium (typically much faster); otherwise it falls back to `pypdf`. Whitespace and reading order can differ slightly between the two engines.
   - For normal pagination, xlsx converts and serializes only rows in the window into JSON, but still streams through the whole workbook to count rows. `--sheet NAME` avoids scanning other worksheets. **This saves memory but does not guarantee a noticeable speedup.**
   - `--grep` / `--raw` still read the whole document; very large workbooks or long PDFs can be slow or memory-heavy. Split files or use the official `office` skill if needed.
-  - **Measured baselines** (Windows, Node 24, PDFium 5.16.1 / pypdf 6.21.4 / openpyxl 3.1.5): a 96-page, ~3.7 MB text-layer PDF took about 0.6–0.9 s for `--grep` with `pypdfium2`, and about 3.8 s with the `pypdf` fallback; a 30,000-row xlsx reading the first 5 rows took about 4 s (openpyxl traversal dominates). File size alone is not a reliable predictor — page/row count and whether the whole file is scanned (`--grep` / `--raw`) matter much more. For large files use `--offset` / `--limit` or `--sheet` first; do not repeatedly full-scan scanned PDFs that have no text layer.
+  - **Measured baselines** (Windows, Node 24, PDFium 5.16.1 / pypdf 6.21.4 / openpyxl 3.1.5): a 96-page, ~3.7 MB text-layer PDF took about 0.6–0.9 s for `--grep` with `pypdfium2`, and about 3.8 s with the `pypdf` fallback; a 30,000-row xlsx reading the first 5 rows took about 4 s (openpyxl traversal dominates). File size alone is not a reliable predictor — page/row count and whether the whole file is scanned (`--grep` / `--raw`) matter much more. For large files use `--offset` / `--limit` or `--sheet` first; for text-less scans use `--ocr` with `--offset` / `--limit` rather than repeatedly OCR-ing the whole PDF.
 - The bundled worker is an **unsigned** Rust executable; `scripts/bin/provenance.json` records its SHA-256 (dsh-ops 0.5.13). The provenance hash alone is not independent proof of upstream integrity — see **Security and verification** for checking against the official upstream artifact.
 - Optional `--ocr` renders only text-less PDF pages at higher resolution and runs offline via Windows OCR; no extra Python dependencies and no network access. OCR text is approximate and is always marked `[OCR]`; dense small Chinese text can still be misread, and OCR-only `--grep` ignores whitespace.
 - Extracted text is briefly written to `%TEMP%` intermediate files; they are removed on normal exit but may remain if the process is killed.

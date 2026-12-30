@@ -32,7 +32,7 @@ node scripts/selfcheck.mjs
 
 退出码 0、失败数 0 即通过（没有本地样例文件时，docx/pdf 样例读取与 `--grep` 样例测试会自动跳过，这是正常的）。想顺便验样例读取，可设环境变量 `READ_DOC_TEST_DOCX`、`READ_DOC_TEST_PDF` 指向本地真实的 docx / pdf。
 
-可选完整回归（约 60 秒，自动生成临时样本、跑完自动清理）：
+可选完整回归（约 60 秒，自动生成临时样本、跑完自动清理；先安装测试专用的 Pillow：`pip install -r requirements-dev.txt`）：
 
 ```bash
 node scripts/strictcheck.mjs

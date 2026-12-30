@@ -72,7 +72,7 @@ function findPython() {
   out.push(path.join(dshHome, 'dsh-runtimes', 'dsh-primary-runtime', 'dependencies', 'python', pyName));
   out.push('python', 'python3');
   for (const p of [...new Set(out.filter(Boolean))]) {
-    const r = spawnFd(p, ['-c', 'import docx, openpyxl, pypdf'], undefined, 20000);
+    const r = spawnFd(p, ['-c', 'import docx, openpyxl, pypdf, PIL'], undefined, 20000);
     if (r.status === 0) return p;
   }
   return null;
@@ -85,7 +85,7 @@ let fatal = null;
 
 try {
   python = findPython();
-  if (!python) throw new Error('找不到带 python-docx / openpyxl / pypdf 的 python，无法生成样本');
+  if (!python) throw new Error('找不到带 python-docx / openpyxl / pypdf / Pillow 的 python，无法生成样本；请先 pip install -r requirements-dev.txt 或检查 python');
   fs.mkdirSync(FX, { recursive: true });
 
   // ---- 自造样本（写进临时 .py 再跑，避免命令行转义和长度限制）----

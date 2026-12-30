@@ -20,7 +20,7 @@
 - **全文检索**：`--grep 关键词` 命中条目及前后各一条上下文，大小写不敏感。
 - **合并单元格安全去重**：docx 回退路径按底层 `<w:tc>` 对象去重（只去掉同一合并单元格的重复格，相邻独立同文格不会被误删）；`--no-dedup` 看原样。
 - **只读且安静**：不写目标文件，不访问网络，临时文件用完即删。
-- **与官方 `office` 技能的关系**：官方 `office` 是主力通用 Office 工具（自带 Python 库和 `document_*` 工具同样能读文字，还能渲染/转换/编辑/重算）；本技能是可选、轻量的只读速查工具，专做分页读文字和 `--grep`。旧格式、`.pptx`、扫描件/纯图 PDF、版面/图表/渲染/编辑交给 `office`；纯文本/代码交给内置 `read`。
+- **与官方 `office` 技能的关系**：官方 `office` 是主力通用 Office 工具（自带 Python 库和 `document_*` 工具同样能读文字，还能渲染/转换/编辑/重算）；本技能是可选、轻量的只读速查工具，专做分页读文字、`--grep`，以及无文字层 PDF 页的可选纯文本 OCR。旧格式、`.pptx`、版面/图表/渲染/编辑，以及需要版面/表格识别的扫描件 OCR 交给 `office`；纯文本/代码交给内置 `read`。
 
 ## 安装
 
@@ -93,13 +93,13 @@ node scripts/selfcheck.mjs     # 约 1.5–2 秒；无外部样例时 19 通过 
 node scripts/strictcheck.mjs   # 对抗性回归：144 通过 / 0 失败，约 30–60 秒，自动生成临时样本跑完即删
 ```
 
-`selfcheck` 会自动跳过没有提供的 docx / pdf 样例；可设 `READ_DOC_TEST_DOCX`、`READ_DOC_TEST_PDF` 指向本地真实文件来额外验证样例读取与 `--grep`。
+`selfcheck` 会自动跳过没有提供的 docx / pdf 样例；可设 `READ_DOC_TEST_DOCX`、`READ_DOC_TEST_PDF` 指向本地真实文件来额外验证样例读取与 `--grep`。`strictcheck` 需要测试专用的 Pillow：先执行 `pip install -r requirements-dev.txt`（CI 使用同一文件）。
 
 ## 安全与验证
 
 - 内置 worker 是 **无数字签名** 的上游 `dsh-ops` 原样二进制；`node scripts/verify-worker.mjs` 会对照 `scripts/bin/provenance.json` 校验，加 `--upstream <解压出的 worker>` 可再与官方上游发布件交叉核对。具体步骤与上游哈希见 [SECURITY.md](SECURITY.md)。
 - 设 `READ_DOC_NO_WORKER=1` 可完全禁用内置 worker，只走 Python 回退。
-- Python 依赖已在 `requirements.txt` 固定版本，CI 使用同一组版本跑测。
+- 运行时 Python 依赖已在 `requirements.txt` 固定版本；CI 安装 `requirements-dev.txt`（沿用同组运行时版本 + 仅测试用的 Pillow）。
 
 ## 已知限制
 
@@ -110,7 +110,7 @@ node scripts/strictcheck.mjs   # 对抗性回归：144 通过 / 0 失败，约 3
   - 普通分页时 PDF 只抽取请求窗口内的页；`--grep` / `--raw` 才抽全页。装了 `pypdfium2` 时用 PDFium 抽取（通常快很多），否则回退 `pypdf`；两个引擎的空白/换行/阅读顺序可能略有差异。
   - 普通分页时 xlsx 只把窗口内的行转字符串并序列化进 JSON；但仍会流式遍历全表计数；`--sheet 工作表名` 可跳过其它工作表。**省内存，但不保证明显提速**。
   - `--grep` / `--raw` 仍然整份读取；超大工作簿/长 PDF 可能慢或占内存，必要时拆文件或改用官方 `office` 技能。
-  - **实测基线**（Windows，Node 24，PDFium 5.16.1 / pypdf 6.21.4 / openpyxl 3.1.5）：96 页、约 3.7 MB 带文字层 PDF 的 `--grep`，走 `pypdfium2` 约 0.6–0.9 秒，走 `pypdf` 回退约 3.8 秒；3 万行 xlsx 取前 5 行约 4 秒（openpyxl 遍历占主导）。文件大小本身不是可靠指标——页数/行数以及是否整份扫描（`--grep` / `--raw`）更关键。超大文件先用 `--offset` / `--limit` 或 `--sheet`；对没有文字层的扫描 PDF 不要反复全文 `--grep`。
+  - **实测基线**（Windows，Node 24，PDFium 5.16.1 / pypdf 6.21.4 / openpyxl 3.1.5）：96 页、约 3.7 MB 带文字层 PDF 的 `--grep`，走 `pypdfium2` 约 0.6–0.9 秒，走 `pypdf` 回退约 3.8 秒；3 万行 xlsx 取前 5 行约 4 秒（openpyxl 遍历占主导）。文件大小本身不是可靠指标——页数/行数以及是否整份扫描（`--grep` / `--raw`）更关键。超大文件先用 `--offset` / `--limit` 或 `--sheet`；对没有文字层的扫描 PDF，需要 OCR 时配合 `--offset` / `--limit`，不要反复 OCR 整本。
 - 内置 worker 为 **无数字签名** 的 Rust 可执行文件；包内 `scripts/bin/provenance.json` 记录其 SHA256（dsh-ops 0.5.13）。仅靠包内哈希不等于独立验明上游，独立校验方法见「安全与验证」。
 - 可选 `--ocr` 只渲染没有文字层的 PDF 页（高分辨率）并经 Windows OCR 离线识别；不新增 Python 依赖，不联网，OCR 文本属于近似结果且始终标 `[OCR]`；密排小字中文仍可能识别出错，OCR 记录的 `--grep` 会忽略空白。
 - 提取出的文字会短暂写入 `%TEMP%` 中转文件；正常结束会清理，进程被强杀时可能残留。

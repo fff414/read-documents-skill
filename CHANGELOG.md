@@ -1,8 +1,13 @@
 # Changelog
 
+## v1.1.1
+
+- Documentation accuracy: corrected remaining "scanned PDFs belong to office" wording for the optional `--ocr` path in README / SKILL.md; documented that `strictcheck` requires test-only Pillow via `requirements-dev.txt` (README / INSTALL / README.zh-CN / INSTALL.zh-CN / MAINTENANCE).
+- `strictcheck.mjs`: Python probe now requires Pillow too and reports a clear message pointing to `requirements-dev.txt` instead of failing later in fixture generation.
+
 ## v1.1.0
 
-- Added optional `--ocr` for PDF: uses the built-in Windows OCR through Windows PowerShell 5.1 (`scripts/ocr-pdf-win.ps1`, `Windows.Data.Pdf` + `Windows.Media.Ocr`), only on pages with no extractable text, rendered at higher resolution (about 1800–2600 px wide); `[OCR]` lines are marked and `--offset` / `--limit` / `--raw` / `--grep` apply to the merged text (`--grep` on OCR records ignores whitespace). No new Python runtime dependencies; default path unchanged. `--ocr` on non-PDF exits 2; missing PowerShell 5.1 / OCR language pack reports a clear error.
+- Added optional `--ocr` for PDF: uses the built-in Windows OCR through Windows PowerShell 5.1 (`scripts/ocr-pdf-win.ps1`, `Windows.Data.Pdf` + `Windows.Media.Ocr`), only on pages with no extractable text, rendered at higher resolution (about 1800–2600 px wide, shrunk to actual bitmap dimensions when needed to fit `OcrEngine.MaxImageDimension`); `[OCR]` lines are marked and `--offset` / `--limit` / `--raw` / `--grep` apply to the merged text (`--grep` on OCR records ignores whitespace). No new Python runtime dependencies; default path unchanged. `--ocr` on non-PDF exits 2; missing PowerShell 5.1 / OCR language pack reports a clear error.
 - Added synthetic image-PDF regression coverage (`--ocr` output or clear missing-language error; `--ocr + --grep`), raising `strictcheck` from 141 to **144** tests. Added test-only `requirements-dev.txt` (Pillow).
 - Updated README / README.zh-CN / INSTALL / SKILL / MAINTENANCE / SECURITY for OCR usage, language requirements, and limits.
 

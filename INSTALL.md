@@ -34,7 +34,7 @@ node scripts/selfcheck.mjs
 
 Exit code 0 with 0 failures means it passed (without local sample files, the docx/pdf sample reads and `--grep` sample tests are skipped automatically — this is normal). To also verify sample reads, set `READ_DOC_TEST_DOCX` and `READ_DOC_TEST_PDF` to local docx / pdf files.
 
-Optional full regression (about 60 seconds; creates and removes its own fixtures):
+Optional full regression (about 60 seconds; creates and removes its own fixtures; install test-only Pillow first: `pip install -r requirements-dev.txt`):
 
 ```bash
 node scripts/strictcheck.mjs
