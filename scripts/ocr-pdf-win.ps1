@@ -77,12 +77,24 @@ try {
       # Render at higher resolution for small text; cap width to keep OCR memory reasonable.
       $pageW = [double]$page.Size.Width
       $pageH = [double]$page.Size.Height
-      $targetW = [uint32][Math]::Min(2600, [Math]::Max(1800, [Math]::Round($pageW * 2.5)))
-      $targetH = [uint32][Math]::Max(1, [Math]::Round($targetW * ($pageH / $pageW)))
-      $renderOptions = New-Object Windows.Data.Pdf.PdfPageRenderOptions
-      $renderOptions.DestinationWidth = $targetW
-      $renderOptions.DestinationHeight = $targetH
-      Await-Action ($page.RenderToStreamAsync($stream, $renderOptions))
+      if ($pageW -le 0 -or $pageH -le 0) {
+        Await-Action ($page.RenderToStreamAsync($stream))
+      } else {
+        $targetW = [double][Math]::Min(2600, [Math]::Max(1800, [Math]::Round($pageW * 2.5)))
+        $targetH = [double][Math]::Max(1, [Math]::Round($targetW * ($pageH / $pageW)))
+        $maxDim = [double][Windows.Media.Ocr.OcrEngine]::MaxImageDimension
+        if ($maxDim -gt 0) {
+          $scale = [Math]::Min(1.0, [Math]::Min($maxDim / $targetW, $maxDim / $targetH))
+          if ($scale -lt 1.0) {
+            $targetW = [Math]::Max(1, [Math]::Floor($targetW * $scale))
+            $targetH = [Math]::Max(1, [Math]::Floor($targetH * $scale))
+          }
+        }
+        $renderOptions = New-Object Windows.Data.Pdf.PdfPageRenderOptions
+        $renderOptions.DestinationWidth = [uint32]$targetW
+        $renderOptions.DestinationHeight = [uint32]$targetH
+        Await-Action ($page.RenderToStreamAsync($stream, $renderOptions))
+      }
       $stream.Seek(0)
       $decoder = Await-Result ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
       $bitmap = Await-Result ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
