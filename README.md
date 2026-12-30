@@ -4,7 +4,7 @@
 
 [![tests](https://github.com/fff414/read-documents-skill/actions/workflows/test.yml/badge.svg)](https://github.com/fff414/read-documents-skill/actions/workflows/test.yml)
 
-**read-documents** is a read-only document-reading skill for **DeepSeek Harness (DSH)** on **Windows x64**. It reads `.docx`, `.pdf`, `.xlsx`, `.xlsm`, `.csv`, and `.tsv` with pagination, table-aware output, and `--grep` full-text search. It never modifies target files or uses the network. Requires Node.js ≥18 and Python 3 (`openpyxl`, `python-docx`, `pypdf`; `pypdfium2` recommended for faster PDF extraction with `pypdf` fallback).
+**read-documents** is a read-only document-reading skill for **DeepSeek Harness (DSH)** on **Windows x64**. It reads `.docx`, `.pdf`, `.xlsx`, `.xlsm`, `.csv`, and `.tsv` with pagination, table-aware output, `--grep` full-text search, and optional built-in Windows OCR for text-less PDF pages (`--ocr`). It never modifies target files or uses the network. Requires Node.js ≥18 and Python 3 (`openpyxl`, `python-docx`, `pypdf`; `pypdfium2` recommended for faster PDF extraction with `pypdf` fallback).
 
 > **Read-only** · **No network access** · **No tools/model channels registered** · **No credentials read**
 
@@ -16,6 +16,7 @@
 - **PDF / XLSX / XLSM**: PDF prefers `pypdfium2` (PDFium) and falls back to `pypdf`; Excel uses `openpyxl`; docx with nested tables or drawings, and non-UTF-8 CSV, automatically fall back to Python.
 - **Fine-grained pagination**: `--offset N` / `--limit N`; `--raw` ignores pagination and prints everything.
 - **Worksheet selection**: `--sheet NAME` (xlsx/xlsm only) reads just that worksheet; row numbers, `--offset` / `--limit`, `--raw` and `--grep` apply to the selected sheet only.
+- **Optional PDF OCR**: `--ocr` (PDF only) runs built-in Windows OCR on pages without a text layer using Windows PowerShell 5.1 + Windows.Data.Pdf / Windows.Media.Ocr; no extra Python packages. OCR lines are prefixed `[OCR]`; pagination, `--grep`, and `--raw` apply to the merged text. Default reads never invoke OCR.
 - **Full-text search**: `--grep KEYWORD` prints matching items with one context item before and after; case-insensitive.
 - **Safe merged-cell deduplication**: the Python docx fallback deduplicates by the underlying `<w:tc>` object, so only repeated cells of the same merged cell are removed; adjacent identical independent cells are preserved. `--no-dedup` shows the raw rows.
 - **Quiet and read-only**: target files are never written; temporary files are deleted after use.
@@ -54,6 +55,7 @@ No `dsh-ops` plugin and no DSH configuration changes are required. Open a new DS
   Run this from the skill folder (or `pip install pypdfium2 pypdf openpyxl python-docx`). `pypdfium2` is included in `requirements.txt`: PDF extraction uses PDFium when installed (typically much faster on long PDFs) and falls back to `pypdf`.
 
 - The bundled worker is Windows x64 `dsh-ops-worker.exe`: `scripts/bin/dsh-ops-worker.exe` (from dsh-ops 0.5.13, MIT). It works immediately after extraction.
+- Optional `--ocr` requires no extra Python packages: it uses the system Windows PowerShell 5.1 and a Windows OCR language pack (e.g. `zh-Hans-CN`; check **Settings → Time & language → Language & region**).
 
 See [INSTALL.md](INSTALL.md) for the full installation and self-check guide.
 
@@ -71,6 +73,7 @@ node "$HOME/.agents/skills/read-documents/scripts/read-doc.mjs" <file> [options]
 | `--no-dedup` | Disable merged-cell deduplication in the Python docx fallback | off |
 | `--grep KEYWORD` | Full-text search: matching rows plus one context item before and after (ignores `--offset` / `--limit`) | off |
 | `--sheet NAME` | xlsx/xlsm only: read just the named worksheet (exact name); row numbers, pagination, `--raw`, and `--grep` apply to that sheet only | all sheets |
+| `--ocr` | PDF only: OCR pages with no extractable text using built-in Windows OCR; output lines start with `[OCR]`; requires Windows PowerShell 5.1 + an OCR language pack | off |
 
 Exit codes: `0` success; `1` file missing / unsupported / read failure; `2` argument error. See [SKILL.md](SKILL.md) for detailed behavior.
 
@@ -81,6 +84,7 @@ node scripts/read-doc.mjs ~/Desktop/report.docx --limit 20
 node scripts/read-doc.mjs ~/Desktop/data.xlsx --offset 25001 --limit 10
 node scripts/read-doc.mjs ~/Desktop/data.xlsx --sheet "明细 表" --limit 20
 node scripts/read-doc.mjs ~/Desktop/contract.pdf --grep penalty
+node scripts/read-doc.mjs ~/Desktop/scan.pdf --ocr --grep invoice
 node scripts/read-doc.mjs ~/Desktop/data.csv --offset 2 --limit 50
 ```
 
@@ -89,7 +93,7 @@ node scripts/read-doc.mjs ~/Desktop/data.csv --offset 2 --limit 50
 ```bash
 cd "$HOME/.agents/skills/read-documents"
 node scripts/selfcheck.mjs     # ~1.5–2 s; 19 pass / 0 fail when external samples are absent
-node scripts/strictcheck.mjs   # adversarial regression: 141 pass / 0 fail, ~30–60 s; creates and removes its own fixtures
+node scripts/strictcheck.mjs   # adversarial regression: 144 pass / 0 fail, ~30–60 s; creates and removes its own fixtures
 ```
 
 `selfcheck` skips docx/pdf sample tests when no samples are provided. Set `READ_DOC_TEST_DOCX` and `READ_DOC_TEST_PDF` to local real files to additionally verify sample reads and `--grep`.
@@ -102,7 +106,7 @@ node scripts/strictcheck.mjs   # adversarial regression: 141 pass / 0 fail, ~30�
 
 ## Known limitations
 
-- Word (`.docx`) headers, footers, and text boxes are not read; images in docx are not read (text only). PDF extraction returns page text (headers/footers that are part of the page text may appear); scanned/image-only PDFs produce an empty-page warning, and when all inspected pages have no text, an explicit OCR hint says this skill does not do OCR and suggests an OCR workflow or preprocessing.
+- Word (`.docx`) headers, footers, and text boxes are not read; images in docx are not read (text only). PDF extraction returns page text (headers/footers that are part of the page text may appear); scanned/image-only PDFs produce an empty-page warning. Without `--ocr`, an explicit hint suggests an OCR workflow or preprocessing; with `--ocr`, only pages without extractable text are OCR'd by built-in Windows OCR (output marked `[OCR]`, recognition can contain errors; accuracy depends on the installed language pack and scan quality). OCR is PDF-only.
 - Legacy `.doc/.xls/.ppt/.wps` and `.pptx` are not supported; the error message asks you to save as `.docx` / `.xlsx`, PDF, or export text (for conversion or layout work, use the official `office` skill).
 - xlsx formulas without cached values appear empty; merged regions have values only in the top-left cell; dates include `00:00:00`.
 - **Performance**:
@@ -111,6 +115,7 @@ node scripts/strictcheck.mjs   # adversarial regression: 141 pass / 0 fail, ~30�
   - `--grep` / `--raw` still read the whole document; very large workbooks or long PDFs can be slow or memory-heavy. Split files or use the official `office` skill if needed.
   - **Measured baselines** (Windows, Node 24, PDFium 5.16.1 / pypdf 6.21.4 / openpyxl 3.1.5): a 96-page, ~3.7 MB text-layer PDF took about 0.6–0.9 s for `--grep` with `pypdfium2`, and about 3.8 s with the `pypdf` fallback; a 30,000-row xlsx reading the first 5 rows took about 4 s (openpyxl traversal dominates). File size alone is not a reliable predictor — page/row count and whether the whole file is scanned (`--grep` / `--raw`) matter much more. For large files use `--offset` / `--limit` or `--sheet` first; do not repeatedly full-scan scanned PDFs that have no text layer.
 - The bundled worker is an **unsigned** Rust executable; `scripts/bin/provenance.json` records its SHA-256 (dsh-ops 0.5.13). The provenance hash alone is not independent proof of upstream integrity — see **Security and verification** for checking against the official upstream artifact.
+- Optional `--ocr` renders only text-less PDF pages and runs offline via Windows OCR; no extra Python dependencies and no network access. OCR text is approximate and is always marked `[OCR]`.
 - Extracted text is briefly written to `%TEMP%` intermediate files; they are removed on normal exit but may remain if the process is killed.
 
 ## Repository layout
@@ -122,11 +127,12 @@ read-documents-skill/
 │  ├─ read-doc.mjs          main script (reading + pagination + dedup + --grep)
 │  ├─ worker-doc.mjs        calls the dsh-ops worker
 │  ├─ selfcheck.mjs         quick self-check
-│  ├─ strictcheck.mjs       adversarial regression (141 tests)
+│  ├─ strictcheck.mjs       adversarial regression (144 tests)
+│  ├─ ocr-pdf-win.ps1       optional Windows OCR helper (PowerShell 5.1 + WinRT)
 │  ├─ verify-worker.mjs     verifies the bundled worker against provenance / an upstream copy
 │  ├─ sync-worker.mjs       syncs a newer worker from a profile
 │  └─ bin/                  dsh-ops-worker.exe + provenance + MIT licenses
-└─ README.md / README.zh-CN.md / requirements.txt / SECURITY.md / LICENSE / THIRD_PARTY_NOTICES.md / CHANGELOG.md
+└─ README.md / README.zh-CN.md / requirements.txt / requirements-dev.txt / SECURITY.md / LICENSE / THIRD_PARTY_NOTICES.md / CHANGELOG.md
 ```
 
 ## License and credits

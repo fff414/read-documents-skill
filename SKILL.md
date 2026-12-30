@@ -27,16 +27,17 @@ node "$HOME/.agents/skills/read-documents/scripts/selfcheck.mjs"
 | 格式 | 首选 | 回退 |
 |---|---|---|
 | `.docx` / `.csv` / `.tsv` | 自带 worker（表格带行列坐标） | worker 缺失或失败、docx 含嵌套表或图片(drawing)、csv/tsv 编码非法或输出被截断（pageComplete=false / output-budget）→ python |
-| `.pdf` / `.xlsx` / `.xlsm` | python（PDF 优先 pypdfium2、回退 pypdf；xlsx 用 openpyxl） | — |
+| `.pdf` / `.xlsx` / `.xlsm` | python（PDF 优先 pypdfium2、回退 pypdf；xlsx 用 openpyxl）；PDF 加 `--ocr` 时无文字层的页走 Windows 内置 OCR | — |
 | 纯文本 / md / json / 代码 | 官方 `read`（不归本技能） | — |
 
 - worker 是随技能打包的独立 exe（`scripts\bin\dsh-ops-worker.exe`，来自 dsh-ops 0.5.13，MIT，SHA256 记在 `provenance.json`），卸载/升级 dsh-ops 插件不影响它。
 - 设环境变量 `READ_DOC_NO_WORKER=1` 可完全禁用内置 worker，只走 Python 回退；校验 worker 见 `scripts/verify-worker.mjs` 与 `SECURITY.md`。
+- 可选 `--ocr` 不新增 Python 依赖：调用系统 Windows PowerShell 5.1 的 Windows.Data.Pdf + Windows.Media.Ocr；需要系统安装 OCR 语言包（默认优先 `zh-Hans-CN`，可用环境变量 `READ_DOC_OCR_LANG` 指定）。
 
 ## 怎么用
 
 ```bash
-node "$HOME/.agents/skills/read-documents/scripts/read-doc.mjs" <文件路径> [--offset N] [--limit N] [--raw] [--no-dedup] [--grep 关键词] [--sheet 工作表名]
+node "$HOME/.agents/skills/read-documents/scripts/read-doc.mjs" <文件路径> [--offset N] [--limit N] [--raw] [--no-dedup] [--grep 关键词] [--sheet 工作表名] [--ocr]
 ```
 
 ### 参数
@@ -50,8 +51,9 @@ node "$HOME/.agents/skills/read-documents/scripts/read-doc.mjs" <文件路径> [
 | `--no-dedup` | 关掉合并单元格去重（只看 python 回退路径） | 去重开启 |
 | `--grep 关键词` | 全文检索：命中 + 前后各一条上下文（**忽略 `--offset` / `--limit`**，大小写不敏感） | 关闭 |
 | `--sheet 工作表名` | 仅 xlsx/xlsm：只读指定工作表（精确表名）；行号、分页、`--raw`、`--grep` 都只对该表生效 | 全部工作表 |
+| `--ocr` | 仅 PDF：对抽不出文字的页用 Windows 内置 OCR，输出行标 `[OCR]`；分页、`--raw`、`--grep` 作用于合并后的文本 | 关闭 |
 
-⚠️ `--offset` / `--limit` 非数字、未知选项（如 `--limt`）、多余位置参数、选项写在路径前、`--sheet` 缺表名或用于非 xlsx/xlsm → 报错退出 2；`--sheet` 指定的表不存在 → 退出 1 并列出可用表名。
+⚠️ `--offset` / `--limit` 非数字、未知选项（如 `--limt`）、多余位置参数、选项写在路径前、`--sheet` 缺表名或用于非 xlsx/xlsm、`--ocr` 用于非 PDF → 报错退出 2；`--sheet` 指定的表不存在 → 退出 1 并列出可用表名。
 退出码：0 成功；1 文件不存在 / 不是文件 / 不支持类型 / 读取失败；2 参数错误。
 
 ### 输出要点
@@ -62,7 +64,7 @@ node "$HOME/.agents/skills/read-documents/scripts/read-doc.mjs" <文件路径> [
   - 分页不切半表格行：worker 扩到整行边界；python 表格归到前一段所在页（开头表格归第一页，末尾表格归最后一段那页）
 - **csv / tsv**：worker 原生；非 UTF-8 自动转 python，按 `UTF-8(含 BOM) → UTF-16(带 BOM) → GB18030` 探测并标 `编码: ...`；单元格内换行压成 `⏎`
 - **xlsx / xlsm**：按工作表；`data_only=True`——公式只读缓存值（无缓存显示空），合并区域仅左上角有值，日期输出 `YYYY-MM-DD HH:MM:SS`；普通分页只序列化窗口内的行（`--grep` / `--raw` 仍读全量）；`--sheet 工作表名` 只遍历并输出选中表（工作簿元数据仍由 openpyxl 读取）
-- **pdf**：按页；普通分页只抽取窗口内的页（`--grep` / `--raw` 仍抽全量）；优先用 `pypdfium2`（PDFium，更快），未安装或失败回退 `pypdf`（可用环境变量 `READ_DOC_PDF_ENGINE=pypdf` 强制回退）；两个引擎的空白/换行/阅读顺序可能略有差异；空白/扫描页打 ⚠️ 提示需 OCR/人工（只读部分页时会说明是「已读的 X 页中有」），整份或所读页全无文字时额外提示「疑似扫描件/纯图片…本技能不做 OCR，请改用 OCR 流程或先预处理」；加密 PDF 明确报「需要密码，不做解密」退出 1
+- **pdf**：按页；普通分页只抽取窗口内的页（`--grep` / `--raw` 仍抽全量）；优先用 `pypdfium2`（PDFium，更快），未安装或失败回退 `pypdf`（可用环境变量 `READ_DOC_PDF_ENGINE=pypdf` 强制回退）；两个引擎的空白/换行/阅读顺序可能略有差异；空白/扫描页打 ⚠️ 提示需 OCR/人工（只读部分页时会说明是「已读的 X 页中有」），没有 `--ocr` 时整份或所读页全无文字会额外提示「疑似扫描件/纯图片…本技能不做 OCR，请改用 OCR 流程或先预处理」。加 `--ocr` 时，只对无文字层的页用 Windows 内置 OCR：开头会注明 OCR 语言与识别页，OCR 行标 `[OCR]`，可能有识别错误；识别后仍为空的页会提示“OCR 后仍没有识别到文字”；OCR 结果照常参与分页、`--raw` 与 `--grep`。需要 Windows PowerShell 5.1 与 Windows OCR 语言包，缺失时明确报错退出 1；`--ocr` 只支持 PDF。加密 PDF 明确报「需要密码，不做解密」退出 1
 - **`--grep 关键词`**：命中行前缀 `>`、上下文行前缀空格；带 `[N]` / `表格 X 行 Y` / `[第N页]` / `[工作表 行N]`；无命中明确说「没有命中（共查 N 条）」
 - 空文档：明确报「文档可读，但内容为空」退出 0，不混同读取失败
 - 损坏文件或扩展名与内容错配 → 退出 1 报「读取失败」
@@ -80,7 +82,7 @@ node "$HOME/.agents/skills/read-documents/scripts/read-doc.mjs" <文件路径> [
 
 ## 已知限制
 
-- docx 页眉/页脚、文本框内容不读；docx 图片内容读不出（只有文字）；PDF 按整页文字抽取（若页眉/页脚在页面文本里会一起出现）；扫描件/纯图 PDF 需 OCR 或人工
+- docx 页眉/页脚、文本框内容不读；docx 图片内容读不出（只有文字）；PDF 按整页文字抽取（若页眉/页脚在页面文本里会一起出现）；扫描件/纯图 PDF 默认只警告并建议 OCR 流程，可加 `--ocr` 用 Windows 内置 OCR 尝试识别文字（仅 PDF；识别质量取决于语言包与扫描清晰度）
 - 段内软回车 `<w:br/>`：一条段落输出多行，**物理行号 ≠ 段落号**
 - 不支持老格式 `.doc` / `.xls` / `.ppt` / `.wps` 与 `.pptx`（报错提示另存 `.docx` / `.xlsx`、PDF 或导出文字）；这类文件，以及扫描页/纯图 PDF、需要看版面或图表时，改用官方 `office` skill：`document_convert` 转换（支持 `.doc/.xls/.ppt` 等旧格式转新格式），`document_render` 渲染页面/幻灯片看版式，`document_recalculate` 重算 Excel 公式（需要生成、编辑、校验 Office 文档也走 `office`）
 - xlsx 无缓存值的公式显示为空；合并区域只在左上角有值；日期带 `00:00:00`

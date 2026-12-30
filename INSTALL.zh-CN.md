@@ -41,11 +41,12 @@ node scripts/strictcheck.mjs
 ## 怎么用
 
 ```bash
-node "$HOME/.agents/skills/read-documents/scripts/read-doc.mjs" <文件路径> [--offset N] [--limit N] [--raw] [--no-dedup] [--grep 关键词] [--sheet 工作表名]
+node "$HOME/.agents/skills/read-documents/scripts/read-doc.mjs" <文件路径> [--offset N] [--limit N] [--raw] [--no-dedup] [--grep 关键词] [--sheet 工作表名] [--ocr]
 ```
 
 - `--offset` / `--limit` 从 1 开始；默认显示 200 项；`--raw` 不分页；`--grep` 全文检索并给上下文。
 - `--sheet 工作表名`（仅 xlsx/xlsm）按精确表名只读一张工作表；行号、分页、`--raw`、`--grep` 只作用于该表；表名不存在会报错并列出可用工作表。
+- `--ocr`（仅 PDF）对抽不出文字的页用 Windows 内置 OCR；OCR 行标 `[OCR]`，分页 / `--raw` / `--grep` 作用于合并后的文本。使用系统 Windows PowerShell 5.1 + Windows OCR 语言包（优先 `zh-Hans-CN`，可用 `READ_DOC_OCR_LANG` 指定）；不新增 Python 包；缺语言包或 PowerShell 5.1 会明确报错。
 - 退出码：0 成功；1 文件不存在 / 不支持 / 读取失败；2 参数错误。
 - 详细用法与输出格式见 `SKILL.md`，维护说明见 `MAINTENANCE.md`。
 
@@ -53,8 +54,8 @@ node "$HOME/.agents/skills/read-documents/scripts/read-doc.mjs" <文件路径> [
 
 - 通用 Office 工作——带版式/高保真阅读、转换、编辑、创建、渲染、公式重算或旧格式——首选官方 `office` 技能（自带 Python 库和基于 LibreOffice 的 `document_*` 工具也能读文字）。本技能是可选、轻量的只读速查工具，只做分页文字检索、`--grep` 和选工作表，**不替代** `office`。
 - 纯文本、Markdown、JSON、代码 → DSH 内置 `read` 工具。
-- 老格式 `.doc/.xls/.ppt/.wps`、`.pptx`、扫描件/纯图 PDF、需要看版面/图表/渲染页面、重算公式、编辑文档 → 官方 `office` 技能（`document_convert` / `document_render` / `document_recalculate`）。
-- 这个技能专长：按段落/页/表格行列坐标精细读取 `.docx/.pdf/.xlsx/.csv/.tsv`，分页与 `--grep` 检索。
+- 老格式 `.doc/.xls/.ppt/.wps`、`.pptx`、需要看版面/图表/渲染页面、重算公式、编辑文档，或需要版面级 OCR 的扫描 PDF → 官方 `office` 技能（`document_convert` / `document_render` / `document_recalculate`）。
+- 这个技能专长：按段落/页/表格行列坐标精细读取 `.docx/.pdf/.xlsx/.csv/.tsv`，分页与 `--grep` 检索；可选 `--ocr` 为无文字层 PDF 页补纯文本 OCR。
 
 ## 隐私与许可
 
@@ -66,3 +67,4 @@ node "$HOME/.agents/skills/read-documents/scripts/read-doc.mjs" <文件路径> [
 
 - 普通分页：PDF 只抽取 `offset..offset+limit-1` 页的文本；xlsx 只把窗口内的行序列化进 JSON（其余行仅流式计数，不再全部转字符串/写 JSON）。因此 PDF 长文档分页明显更快，xlsx 主要省内存，耗时不一定明显下降（openpyxl 遍历全表仍是主要开销）。
 - `--grep` / `--raw` 需要全量内容，仍会读取整份文档；超大工作簿/长 PDF 可能慢或占内存，必要时拆文件或改用官方 `office` 技能。
+- `--ocr` 只渲染没有文字层的 PDF 页并调用 Windows OCR；属可选慢路径，识别准确度取决于语言包与扫描质量。

@@ -200,6 +200,16 @@ ws2 = wb.create_sheet('明细 表')
 ws2.append(['编号', '备注']); ws2.append(['A1', 'ALPHA']); ws2.append(['A2', 'beta'])
 wb.save(P('sheets.xlsx'))
 
+try:
+    from PIL import Image, ImageDraw, ImageFont
+    im = Image.new('RGB', (1100, 380), 'white')
+    dr = ImageDraw.Draw(im)
+    font = ImageFont.truetype('C:/Windows/Fonts/arial.ttf', 72)
+    dr.text((60, 120), 'OCR HELLO 2026', fill='black', font=font)
+    im.save(P('scan_ocr.pdf'), 'PDF', resolution=150.0)
+except Exception as e:
+    print('GEN_PY scan_ocr fixture failed: ' + str(e), file=sys.stderr)
+
 open(P('sample.csv'), 'w', encoding='utf-8-sig', newline='').write(NL.join(['姓名,备注', '张三,"含逗号,内容"', '李四,kwALPHA']) + NL)
 open(P('sample.tsv'), 'w', encoding='utf-8', newline='').write(NL.join(['a' + chr(9) + 'b', '1' + chr(9) + 'x', '2' + chr(9) + 'kwALPHA']) + NL)
 open(P('empty.csv'), 'w', encoding='utf-8').write('')
@@ -499,6 +509,14 @@ print('fixtures ok')
     check('0 页 PDF 报内容为空退出 0', z0.status === 0 && z0.text.includes('内容为空'), z0.text.slice(0, 300));
     const enc = rd(fx('encrypted.pdf'));
     check('加密 PDF 退出 1 且中文说明需密码', enc.status === 1 && enc.err.includes('PDF 已加密且需要密码'), enc.text.slice(0, 300));
+    const ocrBad = rd(fx('sample.csv'), ['--ocr']);
+    check('--ocr 只适用于 PDF（非 PDF 退出 2）', ocrBad.status === 2 && ocrBad.text.includes('--ocr 只适用于'), ocrBad.text.slice(0, 200));
+    const ocrImg = rd(fx('scan_ocr.pdf'), ['--ocr']);
+    const ocrWorks = ocrImg.status === 0 && ocrImg.out.includes('[OCR]') && ocrImg.out.includes('HELLO') && ocrImg.out.includes('识别页');
+    const ocrNoLang = ocrImg.status === 1 && ocrImg.err.includes('OCR 失败');
+    check('图片型 PDF --ocr 输出 [OCR]（无 OCR 语言包时明确报错）', ocrWorks || ocrNoLang, ocrImg.text.slice(0, 300));
+    const ocrGrep = rd(fx('scan_ocr.pdf'), ['--ocr', '--grep', 'HELLO']);
+    check('--ocr + --grep 检索 OCR 文本', ocrWorks ? (ocrGrep.status === 0 && ocrGrep.text.includes('命中') && ocrGrep.out.includes('HELLO')) : (ocrGrep.status === 1 && ocrGrep.err.includes('OCR 失败')), ocrGrep.text.slice(0, 300));
   }
 
   console.log('== 7. 错配文件头 / 损坏文件必须失败 ==');

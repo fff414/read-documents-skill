@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.1.0
+
+- Added optional `--ocr` for PDF: uses the built-in Windows OCR through Windows PowerShell 5.1 (`scripts/ocr-pdf-win.ps1`, `Windows.Data.Pdf` + `Windows.Media.Ocr`), only on pages with no extractable text; `[OCR]` lines are marked and `--offset` / `--limit` / `--raw` / `--grep` apply to the merged text. No new Python runtime dependencies; default path unchanged. `--ocr` on non-PDF exits 2; missing PowerShell 5.1 / OCR language pack reports a clear error.
+- Added synthetic image-PDF regression coverage (`--ocr` output or clear missing-language error; `--ocr + --grep`), raising `strictcheck` from 141 to **144** tests. Added test-only `requirements-dev.txt` (Pillow).
+- Updated README / README.zh-CN / INSTALL / SKILL / MAINTENANCE / SECURITY for OCR usage, language requirements, and limits.
+
 ## v1.0.1
 
 - 文档表述修正：`MAINTENANCE.md` 与当前公开版本对齐并清理旧版本记录；补全 worker 自动回退条件（`READ_DOC_NO_WORKER=1`、`output-budget` 截断）；README 指向独立上游校验说明。

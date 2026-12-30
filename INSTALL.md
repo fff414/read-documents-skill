@@ -43,11 +43,12 @@ node scripts/strictcheck.mjs
 ## Usage
 
 ```bash
-node "$HOME/.agents/skills/read-documents/scripts/read-doc.mjs" <file> [--offset N] [--limit N] [--raw] [--no-dedup] [--grep KEYWORD] [--sheet NAME]
+node "$HOME/.agents/skills/read-documents/scripts/read-doc.mjs" <file> [--offset N] [--limit N] [--raw] [--no-dedup] [--grep KEYWORD] [--sheet NAME] [--ocr]
 ```
 
 - `--offset` / `--limit` are 1-based; the default limit is 200 items; `--raw` disables pagination; `--grep` performs a full-text search with context.
 - `--sheet NAME` (xlsx/xlsm only) selects one worksheet by exact name; rows, pagination, `--raw` and `--grep` apply only to that sheet. Unknown names error and list available sheets.
+- `--ocr` (PDF only) runs built-in Windows OCR on pages with no extractable text; lines are prefixed `[OCR]`, and pagination / `--raw` / `--grep` apply to the merged text. Uses Windows PowerShell 5.1 + the installed Windows OCR language pack (`zh-Hans-CN` preferred; `READ_DOC_OCR_LANG` overrides); no extra Python packages. Missing language pack or PowerShell 5.1 gives a clear error.
 - Exit codes: 0 success; 1 file missing / unsupported / read failure; 2 argument error.
 - See `SKILL.md` for detailed usage and output format, and `MAINTENANCE.md` for maintainer notes.
 
@@ -55,8 +56,8 @@ node "$HOME/.agents/skills/read-documents/scripts/read-doc.mjs" <file> [--offset
 
 - For general Office work — reading with layout/fidelity, converting, editing, creating, rendering, recalculating formulas, or legacy formats — the official `office` skill is the primary choice (its Python libraries and LibreOffice-based `document_*` tools can also read text). This skill is an optional lightweight read-only helper for paginated text lookup, `--grep`, and worksheet selection; it is not a replacement for `office`.
 - Plain text, Markdown, JSON, code → DSH built-in `read` tool.
-- Legacy `.doc/.xls/.ppt/.wps`, `.pptx`, scanned/image-only PDFs, layout/chart inspection, page rendering, formula recalculation, document editing → official `office` skill (`document_convert` / `document_render` / `document_recalculate`).
-- This skill specializes in precise `.docx/.pdf/.xlsx/.csv/.tsv` reading by paragraph/page/table row and column, pagination, and `--grep` search.
+- Legacy `.doc/.xls/.ppt/.wps`, `.pptx`, layout/chart inspection, page rendering, formula recalculation, document editing, or scanned PDFs requiring layout OCR → official `office` skill (`document_convert` / `document_render` / `document_recalculate`).
+- This skill specializes in precise `.docx/.pdf/.xlsx/.csv/.tsv` reading by paragraph/page/table row and column, pagination, and `--grep` search; optional `--ocr` adds plain-text OCR for text-less PDF pages.
 
 ## Privacy and license
 
@@ -68,3 +69,4 @@ node "$HOME/.agents/skills/read-documents/scripts/read-doc.mjs" <file> [--offset
 
 - Normal pagination: PDF extracts text only from pages `offset..offset+limit-1`; xlsx serializes only rows in the window into JSON (other rows are streamed only for counting, without converting all cells to strings or writing them to JSON). Long PDFs are noticeably faster with pagination; xlsx mainly saves memory and may not be noticeably faster (openpyxl iterating the whole table is still the main cost).
 - `--grep` / `--raw` need the full content and still read the whole document; very large workbooks or long PDFs can be slow or memory-heavy — split the file or use the official `office` skill if needed.
+- `--ocr` renders only text-less PDF pages and runs Windows OCR; it is optional and slower than text extraction, with recognition accuracy depending on language pack and scan quality.

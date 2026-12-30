@@ -16,10 +16,12 @@
  *   --no-dedup     Disable merged-cell deduplication in the Python docx fallback
  *   --grep TERM    Case-insensitive full-text search with one context item around hits
  *   --sheet NAME   xlsx/xlsm only: read only the named worksheet (exact match)
+ *   --ocr          PDF only: OCR pages without a text layer using built-in Windows OCR
  *
  * Requirements:
  *   Node.js >= 18; Python 3 with openpyxl, python-docx, pypdf
  *   (pypdfium2 recommended for faster PDF extraction; pypdf is the fallback).
+ *   --ocr additionally uses the built-in Windows PowerShell 5.1 + Windows OCR language pack.
  *   Missing libraries are reported explicitly; an empty result is never silently returned.
  *
  * Read-only: target files are never modified, moved, or renamed.
@@ -29,17 +31,20 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { findWorker, callWorker, WORKER_EXTS } from './worker-doc.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 // ---------- 参数 ----------
 const argv = process.argv.slice(2);
 if (argv.length === 0 || argv[0] === '-h' || argv[0] === '--help') {
-  console.log('用法: node scripts/read-doc.mjs <文件路径> [--offset N] [--limit N] [--raw] [--no-dedup] [--grep 关键词] [--sheet 工作表名]');
+  console.log('用法: node scripts/read-doc.mjs <文件路径> [--offset N] [--limit N] [--raw] [--no-dedup] [--grep 关键词] [--sheet 工作表名] [--ocr]');
   process.exit(argv.length === 0 ? 2 : 0);
 }
 
 if (argv[0].startsWith('-')) {
-  console.error('第一个参数必须是文件路径（收到: ' + argv[0] + '）\n用法: node scripts/read-doc.mjs <文件路径> [--offset N] [--limit N] [--raw] [--no-dedup] [--grep 关键词] [--sheet 工作表名]');
+  console.error('第一个参数必须是文件路径（收到: ' + argv[0] + '）\n用法: node scripts/read-doc.mjs <文件路径> [--offset N] [--limit N] [--raw] [--no-dedup] [--grep 关键词] [--sheet 工作表名] [--ocr]');
   process.exit(2);
 }
 
@@ -47,8 +52,8 @@ if (argv[0].startsWith('-')) {
 // 未知选项与多余位置参数必须拒绝，不能静默忽略拼写错误。
 {
   const valueFlags = new Set(['--offset', '--limit', '--grep', '--sheet']);
-  const boolFlags = new Set(['--raw', '--no-dedup']);
-  const usage = '用法: node scripts/read-doc.mjs <文件路径> [--offset N] [--limit N] [--raw] [--no-dedup] [--grep 关键词] [--sheet 工作表名]';
+  const boolFlags = new Set(['--raw', '--no-dedup', '--ocr']);
+  const usage = '用法: node scripts/read-doc.mjs <文件路径> [--offset N] [--limit N] [--raw] [--no-dedup] [--grep 关键词] [--sheet 工作表名] [--ocr]';
   for (let i = 1; i < argv.length; i++) {
     const a = argv[i];
     if (valueFlags.has(a)) { i++; continue; }
@@ -88,6 +93,8 @@ const RAW = argv.includes('--raw');
 // 会在 row.cells 里重复出现。只跳过同一个 _tc 对象，不按「文字相同」判断。
 // 加 --no-dedup 关掉看原样。
 const NO_DEDUP = argv.includes('--no-dedup');
+// 可选 OCR：仅 PDF；只对没有可提取文字的页调用 Windows 内置 OCR（显式开启）。
+const OCR = argv.includes('--ocr');
 // 全文检索：--grep 关键词。命中输出条目 + 前后各一条上下文，忽略 --offset。
 const GREP_IDX = argv.indexOf('--grep');
 const GREP = GREP_IDX >= 0 ? argv[GREP_IDX + 1] : null;
@@ -134,6 +141,80 @@ if (!SUPPORTED.includes(ext)) {
 if (SHEET !== null && ext !== '.xlsx' && ext !== '.xlsm') {
   console.error('--sheet 只适用于 .xlsx / .xlsm 文件（当前: ' + ext + '）');
   process.exit(2);
+}
+if (OCR && ext !== '.pdf') {
+  console.error('--ocr 只适用于 .pdf 文件（当前: ' + ext + '）');
+  process.exit(2);
+}
+
+/**
+ * 可选 PDF OCR：仅在显式 --ocr 且页没有可提取文字时，调用 Windows PowerShell 5.1
+ * 的 WinRT 辅助脚本（Windows.Data.Pdf + Windows.Media.Ocr）。默认路径不触发，不增加 Python 依赖。
+ */
+function applyOcrToPdfPages(pdfPath, data) {
+  const meta = data.meta || (data.meta = {});
+  meta.ocrRequested = true;
+  const items = data.items || [];
+  const pageStart = Number(meta.pageStart) || 1;
+  const emptyIdx = [];
+  items.forEach((t, i) => { if (!String(t || '').trim()) emptyIdx.push(i); });
+  if (emptyIdx.length === 0) return;
+
+  let err = null;
+  const ps5 = process.env.READ_DOC_PS5_EXE || path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  if (!fs.existsSync(ps5)) {
+    err = '找不到 Windows PowerShell 5.1（' + ps5 + '）；--ocr 需要系统自带的 PowerShell 5.1 与 Windows OCR 语言包';
+  }
+  const helper = path.join(HERE, 'ocr-pdf-win.ps1');
+  if (!err && !fs.existsSync(helper)) err = '缺少辅助脚本 ' + helper;
+
+  const stamp = process.pid + '-' + Date.now();
+  const reqFile = path.join(os.tmpdir(), 'read-doc-ocr-req-' + stamp + '.json');
+  const resFile = path.join(os.tmpdir(), 'read-doc-ocr-res-' + stamp + '.json');
+  const pages = emptyIdx.map((i) => pageStart + i);
+  const lang = process.env.READ_DOC_OCR_LANG || 'zh-Hans-CN';
+  try {
+    if (!err) {
+      fs.writeFileSync(reqFile, JSON.stringify({ pdf: path.resolve(pdfPath), pages, lang }), 'utf8');
+      const r = spawnSync(ps5, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', helper, '-RequestFile', reqFile, '-ResponseFile', resFile], { stdio: 'ignore', windowsHide: true, timeout: 300000 });
+      let resp = null;
+      try { if (fs.existsSync(resFile)) resp = JSON.parse(fs.readFileSync(resFile, 'utf8')); } catch {}
+      if (!resp) {
+        const why = r.error ? r.error.message : (r.signal ? ('signal ' + r.signal) : ('exit ' + r.status));
+        err = 'Windows OCR 辅助脚本没有返回结果（' + why + '）';
+      } else if (!resp.ok) {
+        err = resp.error || '未知错误';
+      } else {
+        const byPage = new Map();
+        const respPages = Array.isArray(resp.pages) ? resp.pages : (resp.pages ? [resp.pages] : []);
+        for (const p of respPages) byPage.set(Number(p.page), p);
+        for (const idx of emptyIdx) {
+          const pno = pageStart + idx;
+          const p = byPage.get(pno);
+          if (!p) { err = '第 ' + pno + ' 页没有返回结果'; break; }
+          if (p.error) { err = '第 ' + pno + ' 页: ' + p.error; break; }
+          const lines = (Array.isArray(p.lines) ? p.lines : (p.lines ? [p.lines] : []))
+            .map((x) => String(x || '').trim()).filter(Boolean);
+          if (lines.length) data.items[idx] = lines.map((x) => '[OCR] ' + x).join('\n');
+        }
+        if (!err) {
+          meta.ocrAttempted = true;
+          meta.ocrEngine = resp.engine || 'windows-ocr';
+          meta.ocrLanguage = resp.language || lang;
+          meta.ocrPages = pages;
+        }
+      }
+    }
+  } catch (e) {
+    err = e.message;
+  } finally {
+    try { fs.unlinkSync(reqFile); } catch {}
+    try { fs.unlinkSync(resFile); } catch {}
+  }
+  if (err) {
+    console.error('OCR 失败: ' + err);
+    process.exit(1);
+  }
 }
 
 // ---------- 第一优先级：dsh-ops 的原生 worker ----------
@@ -867,6 +948,8 @@ if (!data.ok) {
   process.exit(1);
 }
 
+if (OCR && data.kind === 'pdf') applyOcrToPdfPages(target, data);
+
 const total = data.total;
 if (total === 0) {
   // 读成功但真的是空文档 —— 和上一条区分开
@@ -890,6 +973,13 @@ console.log('[read-doc] ' + path.basename(target));
   if (data.kind === 'csv' && meta.encodingWarning) {
     console.log('\n⚠️ ' + meta.encodingWarning);
   }
+  if (data.kind === 'pdf' && meta.ocrRequested) {
+    if (meta.ocrAttempted) {
+      console.log('OCR: ' + (meta.ocrEngine || 'windows-ocr') + '（' + (meta.ocrLanguage || '?') + '），识别页: ' + (meta.ocrPages || []).join('、') + '；[OCR] 行是 OCR 文本，可能有识别错误。');
+    } else {
+      console.log('OCR: 所有已读页已有可提取文字，未调用 OCR。');
+    }
+  }
   if (data.kind === 'pdf') {
     const pages = data.items || [];
     const pageStart = Number(meta.pageStart) || 1;
@@ -897,11 +987,15 @@ console.log('[read-doc] ' + path.basename(target));
     pages.forEach((p, i) => { if (!String(p || '').trim()) empty.push(pageStart + i); });
     if (empty.length) {
       const partial = !!meta.windowed && pages.length < total;
-      console.log('\n⚠️ ' + (partial ? ('已读的 ' + pages.length + ' 页中有 ') : '有 ') + empty.length + ' 页没有可提取文字（第 ' + empty.slice(0, 20).join('、') + (empty.length > 20 ? ' 等' : '') + ' 页）——可能是扫描件/纯图片或空白页，需要 OCR 或人工查看。');
-      if (empty.length === pages.length) {
-        console.log(partial
-          ? '   所读页没有任何可提取文字——疑似扫描页/纯图片或空白页；本技能不做 OCR，若是扫描件请改用 OCR 流程或先预处理后再读。'
-          : '   整份 PDF 没有可提取文字——疑似扫描件/纯图片 PDF；本技能不做 OCR，请改用 OCR 流程或先预处理后再读。');
+      if (meta.ocrAttempted) {
+        console.log('\n⚠️ ' + (partial ? ('已读的 ' + pages.length + ' 页中有 ') : '有 ') + empty.length + ' 页在 OCR 后仍没有识别到文字（第 ' + empty.slice(0, 20).join('、') + (empty.length > 20 ? ' 等' : '') + ' 页）——可能是空白页、低质量扫描或 OCR 语言不匹配，请人工查看或先预处理。');
+      } else {
+        console.log('\n⚠️ ' + (partial ? ('已读的 ' + pages.length + ' 页中有 ') : '有 ') + empty.length + ' 页没有可提取文字（第 ' + empty.slice(0, 20).join('、') + (empty.length > 20 ? ' 等' : '') + ' 页）——可能是扫描件/纯图片或空白页，需要 OCR 或人工查看。');
+        if (empty.length === pages.length) {
+          console.log(partial
+            ? '   所读页没有任何可提取文字——疑似扫描页/纯图片或空白页；本技能不做 OCR，若是扫描件请改用 OCR 流程或先预处理后再读。'
+            : '   整份 PDF 没有可提取文字——疑似扫描件/纯图片 PDF；本技能不做 OCR，请改用 OCR 流程或先预处理后再读。');
+        }
       }
     }
   }

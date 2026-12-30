@@ -4,7 +4,7 @@
 
 [![tests](https://github.com/fff414/read-documents-skill/actions/workflows/test.yml/badge.svg)](https://github.com/fff414/read-documents-skill/actions/workflows/test.yml)
 
-面向 **DeepSeek Harness（DSH）** 的只读文档技能：让 AI 能按段落 / 页 / 表格行读取 `.docx`、`.pdf`、`.xlsx`、`.xlsm`、`.csv`、`.tsv`，支持分页、表格行列坐标与全文关键词检索。
+面向 **DeepSeek Harness（DSH）** 的只读文档技能：让 AI 能按段落 / 页 / 表格行读取 `.docx`、`.pdf`、`.xlsx`、`.xlsm`、`.csv`、`.tsv`，支持分页、表格行列坐标、全文关键词检索，以及可选的 Windows 内置 OCR（`--ocr`，只处理没有文字层的 PDF 页）。
 
 > **只读** · **不联网** · **不注册工具/模型通道** · 不读取凭据
 
@@ -16,6 +16,7 @@
 - **PDF / XLSX / XLSM**：PDF 优先用 `pypdfium2`（PDFium），未安装或失败时回退 `pypdf`；Excel 用 `openpyxl`；docx 遇到嵌套表、图片（drawing）或 CSV 非 UTF-8 时自动回退到 Python。
 - **精细分页**：`--offset N` / `--limit N`；`--raw` 忽略分页看全文。
 - **工作表选择**：`--sheet 工作表名`（仅 xlsx/xlsm）只读指定工作表；行号、`--offset` / `--limit`、`--raw`、`--grep` 都只作用于该表。
+- **可选 PDF OCR**：`--ocr`（仅 PDF）只对没有文字层的页用 Windows 内置 OCR（Windows PowerShell 5.1 + Windows.Data.Pdf / Windows.Media.Ocr）识别，不新增 Python 依赖；OCR 行统一标 `[OCR]`，分页、`--grep`、`--raw` 照常作用于合并后的文本。默认读取不会调用 OCR。
 - **全文检索**：`--grep 关键词` 命中条目及前后各一条上下文，大小写不敏感。
 - **合并单元格安全去重**：docx 回退路径按底层 `<w:tc>` 对象去重（只去掉同一合并单元格的重复格，相邻独立同文格不会被误删）；`--no-dedup` 看原样。
 - **只读且安静**：不写目标文件，不访问网络，临时文件用完即删。
@@ -51,6 +52,7 @@ git clone https://github.com/fff414/read-documents-skill.git "$env:USERPROFILE\.
   ```
   在技能目录内执行（或 `pip install pypdfium2 pypdf openpyxl python-docx`）。`pypdfium2` 已列入 `requirements.txt`：装上后 PDF 优先用 PDFium（长 PDF 通常快很多），未装或失败回退 `pypdf`。
 - 内置 worker 是 Windows x64 的 `dsh-ops-worker.exe`：`scripts/bin/dsh-ops-worker.exe`（来自 dsh-ops 0.5.13，MIT），解压即用。
+- 可选 `--ocr` 不需要额外 Python 包：使用系统自带 Windows PowerShell 5.1 与 Windows OCR 语言包（如 `zh-Hans-CN`，可在 **设置 → 时间和语言 → 语言和区域** 确认）。
 
 更详细的安装/自检说明见 [INSTALL.zh-CN.md](INSTALL.zh-CN.md)。
 
@@ -68,6 +70,7 @@ node "$HOME/.agents/skills/read-documents/scripts/read-doc.mjs" <文件路径> [
 | `--no-dedup` | 关闭 python 回退 docx 的合并单元格去重 | 关 |
 | `--grep 关键词` | 全文检索：命中行 + 前后各一条上下文（忽略 `--offset` / `--limit`） | 关 |
 | `--sheet 工作表名` | 仅 xlsx/xlsm：只读指定工作表（精确表名）；行号、分页、`--raw`、`--grep` 都只对该表生效 | 全部工作表 |
+| `--ocr` | 仅 PDF：对抽不出文字的页使用 Windows 内置 OCR，输出行标 `[OCR]`；需要 Windows PowerShell 5.1 和 OCR 语言包 | 关 |
 
 退出码：`0` 成功；`1` 文件不存在 / 不支持 / 读取失败；`2` 参数错误。详细行为见 [SKILL.md](SKILL.md)。
 
@@ -78,6 +81,7 @@ node scripts/read-doc.mjs ~/Desktop/报告.docx --limit 20
 node scripts/read-doc.mjs ~/Desktop/数据.xlsx --offset 25001 --limit 10
 node scripts/read-doc.mjs ~/Desktop/数据.xlsx --sheet "明细 表" --limit 20
 node scripts/read-doc.mjs ~/Desktop/合同.pdf --grep 违约金
+node scripts/read-doc.mjs ~/Desktop/扫描件.pdf --ocr --grep 发票
 node scripts/read-doc.mjs ~/Desktop/数据.csv --offset 2 --limit 50
 ```
 
@@ -86,7 +90,7 @@ node scripts/read-doc.mjs ~/Desktop/数据.csv --offset 2 --limit 50
 ```bash
 cd "$HOME/.agents/skills/read-documents"
 node scripts/selfcheck.mjs     # 约 1.5–2 秒；无外部样例时 19 通过 / 0 失败
-node scripts/strictcheck.mjs   # 对抗性回归：141 通过 / 0 失败，约 30–60 秒，自动生成临时样本跑完即删
+node scripts/strictcheck.mjs   # 对抗性回归：144 通过 / 0 失败，约 30–60 秒，自动生成临时样本跑完即删
 ```
 
 `selfcheck` 会自动跳过没有提供的 docx / pdf 样例；可设 `READ_DOC_TEST_DOCX`、`READ_DOC_TEST_PDF` 指向本地真实文件来额外验证样例读取与 `--grep`。
@@ -99,7 +103,7 @@ node scripts/strictcheck.mjs   # 对抗性回归：141 通过 / 0 失败，约 3
 
 ## 已知限制
 
-- docx 页眉/页脚、文本框内容不读；docx 图片内容读不出（只有文字）。PDF 按整页文字抽取（若页眉/页脚在页面文本里会一起出现）；扫描件/纯图 PDF 会有空白警告，且整份/所读页全无文字时会明确提示“疑似扫描件、本技能不做 OCR，请改用 OCR 流程或先预处理”。
+- docx 页眉/页脚、文本框内容不读；docx 图片内容读不出（只有文字）。PDF 按整页文字抽取（若页眉/页脚在页面文本里会一起出现）；扫描件/纯图 PDF 会有空白警告。不加 `--ocr` 时会提示改用 OCR 流程或先预处理；加 `--ocr` 时只对没有文字层的页用 Windows 内置 OCR（输出标 `[OCR]`，可能有识别错误，准确度取决于语言包与扫描质量）。OCR 只支持 PDF。
 - `.doc/.xls/.ppt/.wps`、`.pptx` 不支持；报错会提示另存为 `.docx` / `.xlsx`、PDF 或导出文字（需要格式转换或看版面时用官方 `office` 技能）。
 - xlsx 无缓存值的公式显示为空；合并区域只在左上角有值；日期带 `00:00:00`。
 - **性能**：
@@ -108,6 +112,7 @@ node scripts/strictcheck.mjs   # 对抗性回归：141 通过 / 0 失败，约 3
   - `--grep` / `--raw` 仍然整份读取；超大工作簿/长 PDF 可能慢或占内存，必要时拆文件或改用官方 `office` 技能。
   - **实测基线**（Windows，Node 24，PDFium 5.16.1 / pypdf 6.21.4 / openpyxl 3.1.5）：96 页、约 3.7 MB 带文字层 PDF 的 `--grep`，走 `pypdfium2` 约 0.6–0.9 秒，走 `pypdf` 回退约 3.8 秒；3 万行 xlsx 取前 5 行约 4 秒（openpyxl 遍历占主导）。文件大小本身不是可靠指标——页数/行数以及是否整份扫描（`--grep` / `--raw`）更关键。超大文件先用 `--offset` / `--limit` 或 `--sheet`；对没有文字层的扫描 PDF 不要反复全文 `--grep`。
 - 内置 worker 为 **无数字签名** 的 Rust 可执行文件；包内 `scripts/bin/provenance.json` 记录其 SHA256（dsh-ops 0.5.13）。仅靠包内哈希不等于独立验明上游，独立校验方法见「安全与验证」。
+- 可选 `--ocr` 只渲染没有文字层的 PDF 页，经 Windows OCR 离线识别；不新增 Python 依赖，不联网，OCR 文本属于近似结果且始终标 `[OCR]`。
 - 提取出的文字会短暂写入 `%TEMP%` 中转文件；正常结束会清理，进程被强杀时可能残留。
 
 ## 目录结构
@@ -119,11 +124,12 @@ read-documents-skill/
 │  ├─ read-doc.mjs          主脚本（读取 + 分页 + 去重 + --grep + --sheet）
 │  ├─ worker-doc.mjs        调 dsh-ops worker
 │  ├─ selfcheck.mjs         快速自检
-│  ├─ strictcheck.mjs       对抗性回归（141 项）
+│  ├─ strictcheck.mjs       对抗性回归（144 项）
+│  ├─ ocr-pdf-win.ps1       可选 Windows OCR 辅助脚本（PowerShell 5.1 + WinRT）
 │  ├─ verify-worker.mjs     校验内置 worker 与 provenance / 上游副本是否一致
 │  ├─ sync-worker.mjs       从 profile 同步新版 worker
 │  └─ bin/                  dsh-ops-worker.exe + provenance + MIT 许可
-└─ README.zh-CN.md / README.md / requirements.txt / SECURITY.md / LICENSE / THIRD_PARTY_NOTICES.md / CHANGELOG.md
+└─ README.zh-CN.md / README.md / requirements.txt / requirements-dev.txt / SECURITY.md / LICENSE / THIRD_PARTY_NOTICES.md / CHANGELOG.md
 ```
 
 ## 许可与致谢
