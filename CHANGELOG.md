@@ -1,0 +1,9 @@
+# Changelog
+
+## v1.0.0
+
+- 面向 DeepSeek Harness（DSH）的只读文档读取技能：支持 `.docx` / `.pdf` / `.xlsx` / `.xlsm` / `.csv` / `.tsv`，提供分页（`--offset` / `--limit` / `--raw`）、`--grep` 全文检索、`--sheet` 选表与表格行列坐标。
+- `.docx` / `.csv` / `.tsv` 优先使用内置 `dsh-ops` worker（0.5.13）；worker 不可用或遇到不支持的内容时回退 Python。PDF 优先 `pypdfium2`（PDFium），回退 `pypdf`；xlsx 使用 `openpyxl`。
+- Python 回退支持合并单元格按底层 `<w:tc>` 去重、`--no-dedup`、GBK / UTF-16 CSV、超长字段，以及扫描件 / 纯图 PDF 的 OCR 指引。
+- 安全与验证：`scripts/verify-worker.mjs`（`provenance.json` 校验与 `--upstream` 上游 worker 交叉核对）、`SECURITY.md`、`READ_DOC_NO_WORKER=1` 禁用 worker；`requirements.txt` 固定 Python 依赖版本；GitHub Actions 固定到 commit SHA。
+- 回归：`selfcheck` 19 项（无外部样例；同时提供 DOCX+PDF 样例时 23 项）与 `strictcheck` 141 项；CI 覆盖 PDFium 与纯 `pypdf` 回退两条路径。

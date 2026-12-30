@@ -1,0 +1,6 @@
+# Python dependencies for read-documents
+# PDF extraction prefers pypdfium2 (PDFium) and falls back to pypdf.
+pypdfium2==5.16.1
+pypdf==6.21.4
+openpyxl==3.1.5
+python-docx==1.2.0

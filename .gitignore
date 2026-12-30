@@ -1,0 +1,18 @@
+# OS / editor junk
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/
+
+# Runtime / test artifacts
+node_modules/
+__pycache__/
+*.pyc
+*.log
+*.tmp
+*.bak
+read-doc-*.json
+read-doc-*.py
+read-doc-*.out
+read-doc-*.err
