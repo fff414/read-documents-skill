@@ -38,6 +38,7 @@ try {
   }
 
   $null = [Windows.Data.Pdf.PdfDocument, Windows.Data.Pdf, ContentType = WindowsRuntime]
+  $null = [Windows.Data.Pdf.PdfPageRenderOptions, Windows.Data.Pdf, ContentType = WindowsRuntime]
   $null = [Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType = WindowsRuntime]
   $null = [Windows.Globalization.Language, Windows.Globalization, ContentType = WindowsRuntime]
   $null = [Windows.Storage.StorageFile, Windows.Storage, ContentType = WindowsRuntime]
@@ -73,7 +74,15 @@ try {
     try {
       $page = $doc.GetPage([uint32]$idx)
       $stream = New-Object Windows.Storage.Streams.InMemoryRandomAccessStream
-      Await-Action ($page.RenderToStreamAsync($stream))
+      # Render at higher resolution for small text; cap width to keep OCR memory reasonable.
+      $pageW = [double]$page.Size.Width
+      $pageH = [double]$page.Size.Height
+      $targetW = [uint32][Math]::Min(2600, [Math]::Max(1800, [Math]::Round($pageW * 2.5)))
+      $targetH = [uint32][Math]::Max(1, [Math]::Round($targetW * ($pageH / $pageW)))
+      $renderOptions = New-Object Windows.Data.Pdf.PdfPageRenderOptions
+      $renderOptions.DestinationWidth = $targetW
+      $renderOptions.DestinationHeight = $targetH
+      Await-Action ($page.RenderToStreamAsync($stream, $renderOptions))
       $stream.Seek(0)
       $decoder = Await-Result ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
       $bitmap = Await-Result ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])

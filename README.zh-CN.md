@@ -16,7 +16,7 @@
 - **PDF / XLSX / XLSM**：PDF 优先用 `pypdfium2`（PDFium），未安装或失败时回退 `pypdf`；Excel 用 `openpyxl`；docx 遇到嵌套表、图片（drawing）或 CSV 非 UTF-8 时自动回退到 Python。
 - **精细分页**：`--offset N` / `--limit N`；`--raw` 忽略分页看全文。
 - **工作表选择**：`--sheet 工作表名`（仅 xlsx/xlsm）只读指定工作表；行号、`--offset` / `--limit`、`--raw`、`--grep` 都只作用于该表。
-- **可选 PDF OCR**：`--ocr`（仅 PDF）只对没有文字层的页用 Windows 内置 OCR（Windows PowerShell 5.1 + Windows.Data.Pdf / Windows.Media.Ocr）识别，不新增 Python 依赖；OCR 行统一标 `[OCR]`，分页、`--grep`、`--raw` 照常作用于合并后的文本。默认读取不会调用 OCR。
+- **可选 PDF OCR**：`--ocr`（仅 PDF）只对没有文字层的页用 Windows 内置 OCR（Windows PowerShell 5.1 + Windows.Data.Pdf / Windows.Media.Ocr）识别，不新增 Python 依赖；无文字页会以更高分辨率（约 1800–2600 px 宽）渲染，照顾小字。OCR 行统一标 `[OCR]`，分页、`--grep`、`--raw` 照常作用于合并后的文本；`--grep` 对 `[OCR]` 记录忽略空白，因此 `TW O` 这类被拆开的词仍可被 `TWO` 搜到。默认读取不会调用 OCR。
 - **全文检索**：`--grep 关键词` 命中条目及前后各一条上下文，大小写不敏感。
 - **合并单元格安全去重**：docx 回退路径按底层 `<w:tc>` 对象去重（只去掉同一合并单元格的重复格，相邻独立同文格不会被误删）；`--no-dedup` 看原样。
 - **只读且安静**：不写目标文件，不访问网络，临时文件用完即删。
@@ -112,7 +112,7 @@ node scripts/strictcheck.mjs   # 对抗性回归：144 通过 / 0 失败，约 3
   - `--grep` / `--raw` 仍然整份读取；超大工作簿/长 PDF 可能慢或占内存，必要时拆文件或改用官方 `office` 技能。
   - **实测基线**（Windows，Node 24，PDFium 5.16.1 / pypdf 6.21.4 / openpyxl 3.1.5）：96 页、约 3.7 MB 带文字层 PDF 的 `--grep`，走 `pypdfium2` 约 0.6–0.9 秒，走 `pypdf` 回退约 3.8 秒；3 万行 xlsx 取前 5 行约 4 秒（openpyxl 遍历占主导）。文件大小本身不是可靠指标——页数/行数以及是否整份扫描（`--grep` / `--raw`）更关键。超大文件先用 `--offset` / `--limit` 或 `--sheet`；对没有文字层的扫描 PDF 不要反复全文 `--grep`。
 - 内置 worker 为 **无数字签名** 的 Rust 可执行文件；包内 `scripts/bin/provenance.json` 记录其 SHA256（dsh-ops 0.5.13）。仅靠包内哈希不等于独立验明上游，独立校验方法见「安全与验证」。
-- 可选 `--ocr` 只渲染没有文字层的 PDF 页，经 Windows OCR 离线识别；不新增 Python 依赖，不联网，OCR 文本属于近似结果且始终标 `[OCR]`。
+- 可选 `--ocr` 只渲染没有文字层的 PDF 页（高分辨率）并经 Windows OCR 离线识别；不新增 Python 依赖，不联网，OCR 文本属于近似结果且始终标 `[OCR]`；密排小字中文仍可能识别出错，OCR 记录的 `--grep` 会忽略空白。
 - 提取出的文字会短暂写入 `%TEMP%` 中转文件；正常结束会清理，进程被强杀时可能残留。
 
 ## 目录结构

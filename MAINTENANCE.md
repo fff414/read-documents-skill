@@ -78,7 +78,7 @@ node scripts/strictcheck.mjs   # 144 项，约 60 秒（自动生成临时样本
 - pdf：普通分页在 python 侧只抽取 `offset..offset+limit-1` 页的文本并序列化；`--grep`/`--raw` 才抽全量页。装了 pypdfium2 时优先 PDFium，失败/未装回退 pypdf；只读部分页时空白警告会说明「已读的 X 页中有」。
 - csv/tsv 编码探测：`utf-8-sig` → 带 BOM 的 `utf-16` → `gb18030`，都不行按 UTF-8 替换并打 ⚠️ 警告。
 - 表格输出里单元格内换行压成 `⏎`；`--no-dedup` 只作用于 python 回退的合并单元格去重。
-- 可选 `--ocr`：仅 PDF；默认路径不触发。Python 仍用 pypdfium2/pypdf 抽文字，Node 对窗口内（或 `--grep`/`--raw` 的全量）无文字页，把页号列表写到临时请求 JSON，调用 Windows PowerShell 5.1 执行 `ocr-pdf-win.ps1`（Windows.Data.Pdf 渲染 + Windows.Media.Ocr 识别）；结果回传后按页合并，OCR 行前缀 `[OCR]`，后续分页与 `--grep` 作用在合并文本上；临时请求/响应文件用完即删。默认语言 `zh-Hans-CN`（`READ_DOC_OCR_LANG` 可改）；找不到 PowerShell 5.1 / 无 OCR 语言包 / 单页渲染失败会明确报错退出 1。
+- 可选 `--ocr`：仅 PDF；默认路径不触发。Python 仍用 pypdfium2/pypdf 抽文字，Node 对窗口内（或 `--grep`/`--raw` 的全量）无文字页，把页号列表写到临时请求 JSON，调用 Windows PowerShell 5.1 执行 `ocr-pdf-win.ps1`（Windows.Data.Pdf 高分辨率渲染：目标宽度 1800–2600 px 并保持宽高比 + Windows.Media.Ocr 识别）；结果回传后按页合并，OCR 行前缀 `[OCR]`，后续分页与 `--grep` 作用在合并文本上；`--grep` 对 OCR 记录额外做去空白匹配（普通文本不启用）；临时请求/响应文件用完即删。默认语言 `zh-Hans-CN`（`READ_DOC_OCR_LANG` 可改）；找不到 PowerShell 5.1 / 无 OCR 语言包 / 单页渲染失败会明确报错退出 1。
 - 全程只读目标文件，临时文件用完即删。
 
 ## 版本说明

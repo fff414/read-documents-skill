@@ -48,7 +48,7 @@ node "$HOME/.agents/skills/read-documents/scripts/read-doc.mjs" <file> [--offset
 
 - `--offset` / `--limit` are 1-based; the default limit is 200 items; `--raw` disables pagination; `--grep` performs a full-text search with context.
 - `--sheet NAME` (xlsx/xlsm only) selects one worksheet by exact name; rows, pagination, `--raw` and `--grep` apply only to that sheet. Unknown names error and list available sheets.
-- `--ocr` (PDF only) runs built-in Windows OCR on pages with no extractable text; lines are prefixed `[OCR]`, and pagination / `--raw` / `--grep` apply to the merged text. Uses Windows PowerShell 5.1 + the installed Windows OCR language pack (`zh-Hans-CN` preferred; `READ_DOC_OCR_LANG` overrides); no extra Python packages. Missing language pack or PowerShell 5.1 gives a clear error.
+- `--ocr` (PDF only) runs built-in Windows OCR on pages with no extractable text, rendered at higher resolution; lines are prefixed `[OCR]`, and pagination / `--raw` / `--grep` apply to the merged text (OCR-only grep ignores whitespace). Uses Windows PowerShell 5.1 + the installed Windows OCR language pack (`zh-Hans-CN` preferred; `READ_DOC_OCR_LANG` overrides); no extra Python packages. Missing language pack or PowerShell 5.1 gives a clear error.
 - Exit codes: 0 success; 1 file missing / unsupported / read failure; 2 argument error.
 - See `SKILL.md` for detailed usage and output format, and `MAINTENANCE.md` for maintainer notes.
 

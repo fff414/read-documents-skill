@@ -422,8 +422,16 @@ function formatTableRow(cells) {
 // 全文检索：命中记录 + 前后各一条上下文。返回是否命中（命中数 0 也算「跑过」）。
 function grepRecords(records, kw) {
   const needle = String(kw).toLowerCase();
+  const compact = (s) => String(s || '').toLowerCase().replace(/\s+/g, '');
+  const compactNeedle = compact(needle);
   const hits = [];
-  records.forEach((r, i) => { if (String(r.text || '').toLowerCase().includes(needle)) hits.push(i); });
+  records.forEach((r, i) => {
+    const text = String(r.text || '');
+    if (text.toLowerCase().includes(needle)) { hits.push(i); return; }
+    // OCR lines may contain inserted spaces (e.g. "TW O"); only OCR-marked records
+    // get a whitespace-insensitive fallback so ordinary text matching is unchanged.
+    if (r.ocr && compactNeedle && compact(text).includes(compactNeedle)) hits.push(i);
+  });
   if (!hits.length) {
     console.log('\n--- 没有命中「' + kw + '」（共查 ' + records.length + ' 条）---');
     return 0;
@@ -1019,7 +1027,8 @@ if (GREP) {
       }
     }
   } else if (data.kind === 'pdf') {
-    recs = items.map((t, i) => ({ label: '[第' + (i + 1) + '页]', text: String(t || '') }));
+    const ocrMode = !!(data.meta && data.meta.ocrAttempted);
+    recs = items.map((t, i) => ({ label: '[第' + (i + 1) + '页]', text: String(t || ''), ocr: ocrMode && String(t || '').includes('[OCR]') }));
   } else if (data.kind === 'xlsx') {
     const sheets = data.meta.sheetData || {};
     for (const [name, rows] of Object.entries(sheets)) {
