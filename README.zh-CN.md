@@ -107,7 +107,7 @@ node scripts/strictcheck.mjs   # 对抗性回归：141 通过 / 0 失败，约 3
   - 普通分页时 xlsx 只把窗口内的行转字符串并序列化进 JSON；但仍会流式遍历全表计数；`--sheet 工作表名` 可跳过其它工作表。**省内存，但不保证明显提速**。
   - `--grep` / `--raw` 仍然整份读取；超大工作簿/长 PDF 可能慢或占内存，必要时拆文件或改用官方 `office` 技能。
   - **实测基线**（Windows，Node 24，PDFium 5.16.1 / pypdf 6.21.4 / openpyxl 3.1.5）：96 页、约 3.7 MB 带文字层 PDF 的 `--grep`，走 `pypdfium2` 约 0.6–0.9 秒，走 `pypdf` 回退约 3.8 秒；3 万行 xlsx 取前 5 行约 4 秒（openpyxl 遍历占主导）。文件大小本身不是可靠指标——页数/行数以及是否整份扫描（`--grep` / `--raw`）更关键。超大文件先用 `--offset` / `--limit` 或 `--sheet`；对没有文字层的扫描 PDF 不要反复全文 `--grep`。
-- 内置 worker 为 **无数字签名** 的 Rust 可执行文件；包内 `scripts/bin/provenance.json` 记录其 SHA256（dsh-ops 0.5.13）。哈希只是包内自证，不等于独立验明上游。
+- 内置 worker 为 **无数字签名** 的 Rust 可执行文件；包内 `scripts/bin/provenance.json` 记录其 SHA256（dsh-ops 0.5.13）。仅靠包内哈希不等于独立验明上游，独立校验方法见「安全与验证」。
 - 提取出的文字会短暂写入 `%TEMP%` 中转文件；正常结束会清理，进程被强杀时可能残留。
 
 ## 目录结构

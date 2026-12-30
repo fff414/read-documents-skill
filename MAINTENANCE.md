@@ -8,6 +8,7 @@
 ```
 SKILL.md                     使用说明（加载入口，保持精简）
 MAINTENANCE.md               本文件
+SECURITY.md                  安全说明：worker 校验、禁用方式与问题报告
 scripts/read-doc.mjs         主脚本：读取 + 分页 + 去重 + --grep + 输出
 scripts/worker-doc.mjs       调 dsh-ops 原生 worker（findWorker / callWorker）
 scripts/selfcheck.mjs        一键自检（19 项，无外部样例时；同时提供 DOCX+PDF 样例时 23 项；约 1.5–2 秒）
@@ -24,7 +25,7 @@ scripts/bin/licenses/           MIT LICENSE + NOTICE
 - **worker 查找顺序**：自带 `scripts/bin/` → 环境变量 `DSH_OPS_WORKER_BIN` → 扫描 `<DSH_HOME>\profiles\*\node_modules\dsh-ops\runtime\<platform>-<arch>\dsh-ops-worker`（`DSH_HOME` 缺省 `~\.dsh`）。自带的那份优先。
 - **python 探测顺序**：`DSH_PYTHON` → `DSH_PRIMARY_RUNTIME\dependencies\python\python.exe` → `<DSH_HOME>\dsh-runtimes\dsh-primary-runtime\dependencies\python\python.exe` → `python` / `python3`
 - **worker 处理**：`.docx` / `.csv` / `.tsv`；`.pdf` / `.xlsx` / `.xlsm` 走 python。
-- **自动回退 python 的条件**：worker 不可用或第一页失败；docx 报 `partial` 且原因是 `nested table` / `drawing`；csv/tsv 报 `partial`（典型：非 UTF-8 的 `ERR_INVALID_ENCODING`）。
+- **自动回退 python 的条件**：worker 不可用、第一页失败或 `READ_DOC_NO_WORKER=1`；docx 报 `partial` 且原因是 `nested table` / `drawing`；csv/tsv 报 `partial`（非 UTF-8 的 `ERR_INVALID_ENCODING`，或输出超预算 `pageComplete=false` / `output-budget`）。
 - **依赖版本（测试环境）**：python-docx 1.2.0、pypdf 6.21.4、pypdfium2 5.16.1（可选，优先使用；未装/失败回退 pypdf）、openpyxl 3.1.5；Node 24.22.3（脚本用 `.mjs` + `fs.rmSync`，建议 Node ≥18）。
 
 ## 和 ops 插件的关系
@@ -78,8 +79,6 @@ node scripts/strictcheck.mjs   # 141 项，约 60 秒（自动生成临时样本
 - 表格输出里单元格内换行压成 `⏎`；`--no-dedup` 只作用于 python 回退的合并单元格去重。
 - 全程只读目标文件，临时文件用完即删。
 
-## 变更记录
+## 版本说明
 
-- 2026-12-29：修复 python 回退 docx 去重把「相邻且文字相同」的独立单元格误删的问题：改为在 `_dump_table` 按底层 `<w:tc>` 对象（`cell._tc`）只跳过同一合并单元格的重复项，不再按文字相等去重；`--no-dedup` 由 python 分支保留全部原始格。CSV/TSV 回退把 `csv.field_size_limit` 放宽到 `min(sys.maxsize, 2147483647)`，修复单字段超过 131072 字符整份读取失败。`strictcheck` 新增 4 项回归（123 项）。
-- 2026-12-29（性能）：xlsx/PDF 普通分页改为 Python 侧窗口化（xlsx 只序列化窗口行、PDF 只抽窗口页）；`--grep`/`--raw` 仍走全量。新增 2 项回归（xlsx --grep 全量不受 limit 限制、PDF 部分分页提示），当次 `strictcheck` 共 125 项（随后修复超长字段回归后为 126 项）。实测：300 页 PDF 取前 2 页 1.29s→0.58s；3 万行 xlsx 取前 5 行耗时基本持平（3.85s→4.06s，openpyxl 遍历占主导），主要收益在内存/JSON 序列化量。
-- 2026-12-30（v1.1.0）：新增 xlsx/xlsm `--sheet`（8 项回归）；PDF 优先 pypdfium2（PDFium），未装/失败回退 pypdf（强制回退 1 项回归）；`strictcheck` 137 项。实测 96 页真实 PDF 的 `--grep` 3.84s→0.64s；PDFium 与 pypdf 的空白/换行/阅读顺序略有差异，加密/损坏/0 页文件回退 pypdf 保持原行为。
+- 公开版本以 GitHub Releases 与 `CHANGELOG.md` 为准。

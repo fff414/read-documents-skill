@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.0.1
+
+- 文档表述修正：`MAINTENANCE.md` 与当前公开版本对齐并清理旧版本记录；补全 worker 自动回退条件（`READ_DOC_NO_WORKER=1`、`output-budget` 截断）；README 指向独立上游校验说明。
+- 仓库启用 GitHub 私下漏洞报告（Security Advisory），与 `SECURITY.md` 的说明一致。
+- 无功能、参数或输出行为变化。
+
 ## v1.0.0
 
 - 面向 DeepSeek Harness（DSH）的只读文档读取技能：支持 `.docx` / `.pdf` / `.xlsx` / `.xlsm` / `.csv` / `.tsv`，提供分页（`--offset` / `--limit` / `--raw`）、`--grep` 全文检索、`--sheet` 选表与表格行列坐标。
