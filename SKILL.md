@@ -84,6 +84,6 @@ node "$HOME/.agents/skills/read-documents/scripts/read-doc.mjs" <文件路径> [
 
 - docx 页眉/页脚、文本框内容不读；docx 图片内容读不出（只有文字）；PDF 按整页文字抽取（若页眉/页脚在页面文本里会一起出现）；扫描件/纯图 PDF 默认只警告并建议 OCR 流程，可加 `--ocr` 用 Windows 内置 OCR 尝试识别文字（仅 PDF；识别质量取决于语言包与扫描清晰度）
 - 段内软回车 `<w:br/>`：一条段落输出多行，**物理行号 ≠ 段落号**
-- 不支持老格式 `.doc` / `.xls` / `.ppt` / `.wps` 与 `.pptx`（报错提示另存 `.docx` / `.xlsx`、PDF 或导出文字）；这类文件，以及需要看版面/图表、做版面或表格级 OCR、或不想用 `--ocr` 的扫描页时，改用官方 `office` skill：`document_convert` 转换（支持 `.doc/.xls/.ppt` 等旧格式转新格式），`document_render` 渲染页面/幻灯片看版式，`document_recalculate` 重算 Excel 公式（需要生成、编辑、校验 Office 文档也走 `office`）
+- 不支持老格式 `.doc` / `.xls` / `.ppt` / `.wps` 与 `.pptx`（报错提示另存 `.docx` / `.xlsx`、PDF 或导出文字）；这类文件，以及需要看版面/图表或不想用 `--ocr` 的扫描页时，改用官方 `office` skill：`document_convert` 转换（支持 `.doc/.xls/.ppt` 等旧格式转新格式），`document_render` 渲染页面/幻灯片看版式，`document_recalculate` 重算 Excel 公式（需要生成、编辑、校验 Office 文档也走 `office`）。官方 `office` 不提供 OCR；版面/表格 OCR 需先用 `document_render` 等渲染页面，再交给专门的 OCR 引擎。
 - xlsx 无缓存值的公式显示为空；合并区域只在左上角有值；日期带 `00:00:00`
 - 老格式/纯文本的替代：纯文本、md、json、代码 → 官方 `read`；ops 插件开着时优先 `ops_read_docx` / `ops_read_pdf` / `ops_read_table`

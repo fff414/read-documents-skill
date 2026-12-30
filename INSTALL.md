@@ -56,7 +56,7 @@ node "$HOME/.agents/skills/read-documents/scripts/read-doc.mjs" <file> [--offset
 
 - For general Office work — reading with layout/fidelity, converting, editing, creating, rendering, recalculating formulas, or legacy formats — the official `office` skill is the primary choice (its Python libraries and LibreOffice-based `document_*` tools can also read text). This skill is an optional lightweight read-only helper for paginated text lookup, `--grep`, and worksheet selection; it is not a replacement for `office`.
 - Plain text, Markdown, JSON, code → DSH built-in `read` tool.
-- Legacy `.doc/.xls/.ppt/.wps`, `.pptx`, layout/chart inspection, page rendering, formula recalculation, document editing, or scanned PDFs requiring layout OCR → official `office` skill (`document_convert` / `document_render` / `document_recalculate`).
+- Legacy `.doc/.xls/.ppt/.wps`, `.pptx`, layout/chart inspection, page rendering, formula recalculation, document editing → official `office` skill (`document_convert` / `document_render` / `document_recalculate`). The official `office` skill does not provide OCR; for layout/table OCR, render pages (e.g. `document_render`) and use a dedicated OCR tool.
 - This skill specializes in precise `.docx/.pdf/.xlsx/.csv/.tsv` reading by paragraph/page/table row and column, pagination, and `--grep` search; optional `--ocr` adds plain-text OCR for text-less PDF pages.
 
 ## Privacy and license

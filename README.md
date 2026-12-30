@@ -20,7 +20,7 @@
 - **Full-text search**: `--grep KEYWORD` prints matching items with one context item before and after; case-insensitive.
 - **Safe merged-cell deduplication**: the Python docx fallback deduplicates by the underlying `<w:tc>` object, so only repeated cells of the same merged cell are removed; adjacent identical independent cells are preserved. `--no-dedup` shows the raw rows.
 - **Quiet and read-only**: target files are never written; temporary files are deleted after use.
-- **Relationship to the official `office` skill**: the official `office` skill is the primary general Office toolkit (its Python libraries and `document_*` tools can read text too, plus render/convert/edit/recalculate). This skill is an optional lightweight read-only helper for quick paginated text lookup and `--grep`, plus optional plain-text OCR for text-less PDF pages; legacy formats, `.pptx`, layout/charts/rendering/editing, and scan OCR requiring layout/tables belong to `office`; plain text/code belongs to the built-in `read` tool.
+- **Relationship to the official `office` skill**: the official `office` skill is the primary general Office toolkit (its Python libraries and `document_*` tools can read text too, plus render/convert/edit/recalculate). This skill is an optional lightweight read-only helper for quick paginated text lookup and `--grep`, plus optional plain-text OCR for text-less PDF pages; legacy formats, `.pptx`, layout/charts/rendering/editing belong to `office`. The official `office` skill does not provide OCR: for layout/table OCR, render pages (e.g. `document_render`) and pass the images to a dedicated OCR engine. Plain text/code belongs to the built-in `read` tool.
 
 ## Installation
 

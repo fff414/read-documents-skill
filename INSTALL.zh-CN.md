@@ -54,7 +54,7 @@ node "$HOME/.agents/skills/read-documents/scripts/read-doc.mjs" <文件路径> [
 
 - 通用 Office 工作——带版式/高保真阅读、转换、编辑、创建、渲染、公式重算或旧格式——首选官方 `office` 技能（自带 Python 库和基于 LibreOffice 的 `document_*` 工具也能读文字）。本技能是可选、轻量的只读速查工具，只做分页文字检索、`--grep` 和选工作表，**不替代** `office`。
 - 纯文本、Markdown、JSON、代码 → DSH 内置 `read` 工具。
-- 老格式 `.doc/.xls/.ppt/.wps`、`.pptx`、需要看版面/图表/渲染页面、重算公式、编辑文档，或需要版面级 OCR 的扫描 PDF → 官方 `office` 技能（`document_convert` / `document_render` / `document_recalculate`）。
+- 老格式 `.doc/.xls/.ppt/.wps`、`.pptx`、需要看版面/图表/渲染页面、重算公式、编辑文档 → 官方 `office` 技能（`document_convert` / `document_render` / `document_recalculate`）。官方 `office` 不提供 OCR；版面/表格 OCR 需先渲染页面（如 `document_render`）再交给专门的 OCR 工具。
 - 这个技能专长：按段落/页/表格行列坐标精细读取 `.docx/.pdf/.xlsx/.csv/.tsv`，分页与 `--grep` 检索；可选 `--ocr` 为无文字层 PDF 页补纯文本 OCR。
 
 ## 隐私与许可
