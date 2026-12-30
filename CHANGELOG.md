@@ -1,12 +1,9 @@
 # Changelog
 
-## v1.1.2
-
-- Documentation: official `office` does not provide OCR; it provides rendering (`document_render`), conversion and recalculation. Corrected README / README.zh-CN / INSTALL / SKILL wording that implied layout/table OCR belongs to `office`: render pages first, then use a dedicated OCR engine.
-
 ## v1.1.1
 
 - Documentation accuracy: corrected remaining "scanned PDFs belong to office" wording for the optional `--ocr` path in README / SKILL.md; documented that `strictcheck` requires test-only Pillow via `requirements-dev.txt` (README / INSTALL / README.zh-CN / INSTALL.zh-CN / MAINTENANCE).
+- Documentation: official `office` does not provide OCR (it provides rendering via `document_render`, conversion and recalculation); corrected README / README.zh-CN / INSTALL / SKILL wording that implied layout/table OCR belongs to `office` — layout/table OCR requires rendering pages first, then using a dedicated OCR engine.
 - `strictcheck.mjs`: Python probe now requires Pillow too and reports a clear message pointing to `requirements-dev.txt` instead of failing later in fixture generation.
 
 ## v1.1.0

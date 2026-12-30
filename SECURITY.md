@@ -1,8 +1,8 @@
 # Security / 安全说明
 
-This skill is read-only, makes no network requests at runtime, and never reads credentials. Target files are never modified; temporary files under the system temp directory are removed after use.
+This skill is read-only, makes no network requests at runtime, and never reads credentials. Target files are never modified; temporary files under the system temp directory are removed on normal completion (they may remain if the process is killed).
 
-本技能只读、运行时不联网、不读取凭据；不会修改目标文件，系统临时目录中的中转文件用完即删。
+本技能只读、运行时不联网、不读取凭据；不会修改目标文件；系统临时目录中的中转文件在正常结束时清理（进程被强杀时可能残留）。
 
 ## Bundled worker / 内置 worker
 
