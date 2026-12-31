@@ -18,7 +18,7 @@ This skill is read-only, makes no network requests at runtime, and never reads c
 
 - `--ocr` is opt-in and only renders PDF pages with no extractable text. It runs offline through the built-in Windows PowerShell 5.1 WinRT helper (`scripts/ocr-pdf-win.ps1`: `Windows.Data.Pdf` + `Windows.Media.Ocr`); no extra Python packages, models, or network access are used.
 - `--ocr` 仅在显式指定时启用，只渲染没有文字层的 PDF 页；通过系统自带的 Windows PowerShell 5.1 与 `scripts/ocr-pdf-win.ps1`（`Windows.Data.Pdf` + `Windows.Media.Ocr`）离线识别，不新增 Python 包、模型或网络访问。
-- Recognition accuracy varies with the installed OCR language pack and scan quality; OCR lines are marked `[OCR]`. Temporary request/response files are removed after use. Set `READ_DOC_OCR_LANG` to choose a language tag (default `zh-Hans-CN`).
+- Recognition accuracy varies with the installed OCR language pack and scan quality; OCR lines are marked `[OCR]`. Temporary request/response files are removed on normal completion (they may remain if the process is killed). Set `READ_DOC_OCR_LANG` to choose a language tag (default `zh-Hans-CN`).
 
 ## Reporting / 报告问题
 

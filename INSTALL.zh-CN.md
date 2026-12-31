@@ -59,7 +59,7 @@ node "$HOME/.agents/skills/read-documents/scripts/read-doc.mjs" <文件路径> [
 
 ## 隐私与许可
 
-- 全程只读目标文件，不访问网络、不读取凭据；临时文件用完即删。
+- 全程只读目标文件，不访问网络、不读取凭据；临时文件在正常结束时清理（进程被强杀时可能残留）。
 - 脚本是原创维护版本；内置 worker 来自 dsh-ops（MIT），许可与 NOTICE 文本在 `scripts/bin/licenses/`。
 - worker 验证与禁用方式（`verify-worker.mjs`、`READ_DOC_NO_WORKER=1`）见 `SECURITY.md`。
 

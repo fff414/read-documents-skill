@@ -61,7 +61,7 @@ node "$HOME/.agents/skills/read-documents/scripts/read-doc.mjs" <file> [--offset
 
 ## Privacy and license
 
-- Read-only on target files throughout; no network access and no credentials read; temporary files are removed after use.
+- Read-only on target files throughout; no network access and no credentials read; temporary files are removed on normal completion (they may remain if the process is killed).
 - Scripts are the author's maintained implementation; the bundled worker comes from dsh-ops (MIT); license and NOTICE texts are under `scripts/bin/licenses/`.
 - For worker verification and opt-out (`verify-worker.mjs`, `READ_DOC_NO_WORKER=1`), see `SECURITY.md`.
 

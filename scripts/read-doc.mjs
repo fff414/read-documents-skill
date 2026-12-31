@@ -269,7 +269,7 @@ function buildWorkerDocxModel(items) {
   return { items: seq, npara: paraNo, ntbl: tblSeen, total: paraNo + tblSeen };
 }
 if (workerPath && WORKER_EXTS.has(ext)) {
-  // --raw / --grep 要整份；docx 分页也要先整份拿到，才能在表格行边界上切页。
+  // --raw / --grep 要整份；docx 分页也要先整份拿到，再统一建段落/表格模型（表格不占段号）。
   // worker 自己也有限幅（docx 一次最多 1000 段），要按 nextOffset 续拉。
   const wantAll = RAW || !!GREP;
   const fetchAll = wantAll || ext === '.docx';

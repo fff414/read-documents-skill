@@ -328,7 +328,7 @@ print('fixtures ok')
     check('括号/方括号/& 特殊字符路径可读', spc2.status === 0 && spc2.out.includes('特殊文件名内容'), spc2.text);
   }
 
-  console.log('== 2. worker docx 分页与表格行边界 ==');
+  console.log('== 2. worker docx 分页与统一段落编号 ==');
   {
     const em = rd(fx('empty.docx'));
     check('空 docx 报内容为空退出 0', em.status === 0 && em.text.includes('内容为空'), em.text);
