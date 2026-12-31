@@ -46,7 +46,7 @@ node "$HOME/.agents/skills/read-documents/scripts/read-doc.mjs" <文件路径> [
 
 - `--offset` / `--limit` 从 1 开始；默认显示 200 项；`--raw` 不分页；`--grep` 全文检索并给上下文。
 - `--sheet 工作表名`（仅 xlsx/xlsm）按精确表名只读一张工作表；行号、分页、`--raw`、`--grep` 只作用于该表；表名不存在会报错并列出可用工作表。
-- `--ocr`（仅 PDF）对抽不出文字的页以高分辨率渲染后用 Windows 内置 OCR；OCR 行标 `[OCR]`，分页 / `--raw` / `--grep` 作用于合并后的文本（OCR 记录的 `--grep` 忽略空白）。使用系统 Windows PowerShell 5.1 + Windows OCR 语言包（优先 `zh-Hans-CN`，可用 `READ_DOC_OCR_LANG` 指定）；不新增 Python 包；缺语言包或 PowerShell 5.1 会明确报错。
+- `--ocr`（仅 PDF）对抽不出文字的页以高分辨率渲染后用 Windows 内置 OCR；OCR 行标 `[OCR]`，分页 / `--raw` / `--grep` 作用于合并后的文本（OCR 记录的 `--grep` 忽略空白，且不匹配 `[OCR]` 显示标记）。使用系统 Windows PowerShell 5.1 + Windows OCR 语言包（优先 `zh-Hans-CN`，可用 `READ_DOC_OCR_LANG` 指定）；不新增 Python 包；缺语言包或 PowerShell 5.1 会明确报错。
 - 退出码：0 成功；1 文件不存在 / 不支持 / 读取失败；2 参数错误。
 - 详细用法与输出格式见 `SKILL.md`，维护说明见 `MAINTENANCE.md`。
 

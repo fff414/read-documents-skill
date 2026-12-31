@@ -16,7 +16,7 @@
 - **PDF / XLSX / XLSM**：PDF 优先用 `pypdfium2`（PDFium），未安装或失败时回退 `pypdf`；Excel 用 `openpyxl`；docx 遇到嵌套表、图片（drawing）或 CSV 非 UTF-8 时自动回退到 Python。
 - **精细分页**：`--offset N` / `--limit N`；`--raw` 忽略分页看全文。
 - **工作表选择**：`--sheet 工作表名`（仅 xlsx/xlsm）只读指定工作表；行号、`--offset` / `--limit`、`--raw`、`--grep` 都只作用于该表。
-- **可选 PDF OCR**：`--ocr`（仅 PDF）只对没有文字层的页用 Windows 内置 OCR（Windows PowerShell 5.1 + Windows.Data.Pdf / Windows.Media.Ocr）识别，不新增 Python 依赖；无文字页会以更高分辨率（约 1800–2600 px 宽）渲染，照顾小字。OCR 行统一标 `[OCR]`，分页、`--grep`、`--raw` 照常作用于合并后的文本；`--grep` 对 `[OCR]` 记录忽略空白，因此 `TW O` 这类被拆开的词仍可被 `TWO` 搜到。默认读取不会调用 OCR。
+- **可选 PDF OCR**：`--ocr`（仅 PDF）只对没有文字层的页用 Windows 内置 OCR（Windows PowerShell 5.1 + Windows.Data.Pdf / Windows.Media.Ocr）识别，不新增 Python 依赖；无文字页会以更高分辨率（约 1800–2600 px 宽）渲染，照顾小字。OCR 行统一标 `[OCR]`，分页、`--grep`、`--raw` 照常作用于合并后的文本；`--grep` 对 `[OCR]` 记录忽略空白，因此 `TW O` 这类被拆开的词仍可被 `TWO` 搜到，`[OCR]` 显示标记本身不参与匹配。默认读取不会调用 OCR。
 - **全文检索**：`--grep 关键词` 命中条目及前后各一条上下文，大小写不敏感。
 - **合并单元格安全去重**：docx 回退路径按底层 `<w:tc>` 对象去重（只去掉同一合并单元格的重复格，相邻独立同文格不会被误删）；`--no-dedup` 看原样。
 - **只读且安静**：不写目标文件，不访问网络，临时文件在正常结束时清理（进程被强杀时可能残留）。
