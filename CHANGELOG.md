@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.1.2
+
+- DOCX worker pagination: unified paragraph numbering with the Python fallback — only body paragraphs consume paragraph numbers (`[N]`, `--offset`/`--limit`, `--grep` labels); table cells no longer count as blocks; tables attach to the preceding paragraph's page; header reports `段落 n + 表格 m = n+m 块`; table-only documents display normally without a false out-of-range message.
+- Numeric arguments: `--offset`/`--limit` beyond `Number.MAX_SAFE_INTEGER` (e.g. `1e21`) now exit 2 instead of reaching Python as scientific notation; invalid numeric arguments on the Python side return an explicit error instead of silently falling back to defaults; value-taking flags missing a trailing value exit 2.
+- CSV Python fallback: header-only files report empty content (`0 行数据，另有表头`) instead of `--offset 1` out of range.
+- Regression tests: `strictcheck` 144 → 150 (unified docx numbering, table-only docx, huge numeric args, header-only CSV, trailing missing option).
+
 ## v1.1.1
 
 - Documentation accuracy: corrected remaining "scanned PDFs belong to office" wording for the optional `--ocr` path in README / SKILL.md; documented that `strictcheck` requires test-only Pillow via `requirements-dev.txt` (README / INSTALL / README.zh-CN / INSTALL.zh-CN / MAINTENANCE).

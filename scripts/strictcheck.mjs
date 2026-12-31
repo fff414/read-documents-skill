@@ -115,6 +115,11 @@ for i in range(4, 8):
 d.save(P('table_doc.docx'))
 
 d = Document()
+t = d.add_table(rows=1, cols=2)
+t.cell(0, 0).text = 'ONLYA'; t.cell(0, 1).text = 'ONLYB'
+d.save(P('table_only.docx'))
+
+d = Document()
 d.add_paragraph('开头AAA')
 t = d.add_table(rows=2, cols=2)
 t.cell(0, 0).text = '外层A1'; t.cell(0, 1).text = '外层A2'; t.cell(1, 0).text = '外层B1'
@@ -301,6 +306,12 @@ print('fixtures ok')
     check('多余位置参数退出 2 且说明', e1.status === 2 && e1.err.includes('多余的位置参数'), e1.text);
     const f1 = rdRaw.bind(null, READ)('--limit', ['2', fx('nested.docx')]);
     check('选项写在路径前退出 2', f1.status === 2 && f1.err.includes('第一个参数必须是文件路径'), f1.text);
+    const trail = rd(fx('nested.docx'), ['--offset', '2', '--offset']);
+    check('重复选项末尾缺值退出 2', trail.status === 2, trail.text);
+    const hugeO = rd(fx('sample.xlsx'), ['--offset', '1e21', '--limit', '3']);
+    check('--offset 1e21 超出安全整数范围退出 2', hugeO.status === 2 && hugeO.text.includes('超出安全整数范围'), hugeO.text.slice(0, 200));
+    const hugeL = rd(fx('blank.pdf'), ['--limit', '1e21']);
+    check('--limit 1e21 超出安全整数范围退出 2', hugeL.status === 2 && hugeL.text.includes('超出安全整数范围'), hugeL.text.slice(0, 200));
     const txt = rd(fx('note.txt'));
     check('txt 提示官方 read', txt.status === 1 && txt.text.includes('官方 read'), txt.text);
     const doc = rd(fx('legacy.doc'));
@@ -323,21 +334,26 @@ print('fixtures ok')
     check('空 docx 报内容为空退出 0', em.status === 0 && em.text.includes('内容为空'), em.text);
     const full = rd(fx('table_doc.docx'));
     const markers = ['P01','P02','P03','P04','P05','P06','P07','T00','T01','T10','T11'];
-    check('table_doc 默认全出 7 段 + 4 格', full.status === 0 && markers.every((m) => full.out.includes(m)), full.text.slice(0, 300));
+    check('table_doc 默认全出 7 段 + 4 格（段落 7 + 表格 1 = 8 块）', full.status === 0 && markers.every((m) => full.out.includes(m)) && full.out.includes('段落 7 + 表格 1 = 8 块'), full.text.slice(0, 300));
     const l2 = rd(fx('table_doc.docx'), ['--limit', '2']);
     check('limit2 只出 P01/P02 并提示 offset 3', l2.status === 0 && l2.out.includes('P01') && l2.out.includes('P02') && !l2.out.includes('P03') && l2.out.includes('--offset 3'), l2.text.slice(0, 300));
     const o3 = rd(fx('table_doc.docx'), ['--offset', '3', '--limit', '2']);
-    check('offset3 limit2 出 P03 + 完整第 1 行', o3.status === 0 && o3.out.includes('P03') && o3.out.includes('T00') && o3.out.includes('T01') && !o3.out.includes('T10') && o3.out.includes('--offset 6'), o3.text.slice(0, 400));
+    check('offset3 limit2 出 P03 + 完整表格 + P04，提示 offset 5', o3.status === 0 && o3.out.includes('[3] P03') && ['T00','T01','T10','T11'].every((m) => o3.out.includes(m)) && o3.out.includes('[4] P04') && !o3.out.includes('P05') && o3.out.includes('--offset 5'), o3.text.slice(0, 400));
     const o4 = rd(fx('table_doc.docx'), ['--offset', '4', '--limit', '3']);
-    check('offset4 limit3 两行四格全出、不切半', o4.status === 0 && ['T00','T01','T10','T11'].every((m) => o4.out.includes(m)) && !o4.out.includes('P04') && o4.out.includes('--offset 8'), o4.text.slice(0, 400));
+    check('offset4 limit3 出 P04/P05/P06，不重复表格，提示 offset 7', o4.status === 0 && ['[4] P04','[5] P05','[6] P06'].every((m) => o4.out.includes(m)) && !o4.out.includes('T00') && !o4.out.includes('P07') && o4.out.includes('--offset 7'), o4.text.slice(0, 400));
     const o7 = rd(fx('table_doc.docx'), ['--offset', '7', '--limit', '2']);
-    check('offset7 从行中起步退回行首 T10/T11、提示 offset 8', o7.status === 0 && o7.out.includes('T10') && o7.out.includes('T11') && !o7.out.includes('T00') && !o7.out.includes('P04') && o7.out.includes('--offset 8'), o7.text.slice(0, 400));
+    check('offset7 limit2 出 P07，不重复表格、无续读提示', o7.status === 0 && o7.out.includes('[7] P07') && !o7.out.includes('T10') && !o7.out.includes('P04') && !o7.out.includes('接着读用'), o7.text.slice(0, 400));
     const o8 = rd(fx('table_doc.docx'), ['--offset', '8', '--limit', '2']);
-    check('offset8 续上 P04/P05 并提示 offset 10', o8.status === 0 && o8.out.includes('P04') && o8.out.includes('P05') && !o8.out.includes('P06') && o8.out.includes('--offset 10'), o8.text.slice(0, 400));
+    check('offset8 超出范围（本文件只有 7 段）', o8.status === 0 && o8.out.includes('超出范围') && o8.out.includes('只有 7 段'), o8.text.slice(0, 400));
     const over = rd(fx('table_doc.docx'), ['--offset', '12', '--limit', '2']);
     check('table_doc offset12 提示超出范围', over.status === 0 && over.text.includes('超出范围'), over.text.slice(0, 300));
     const gtab = rd(fx('table_doc.docx'), ['--grep', 'T10']);
     check('worker docx 表格 --grep 标签为「表格 X 行 Y」', gtab.status === 0 && gtab.text.includes('表格 1 行 2') && gtab.out.includes('T10'), gtab.text.slice(0, 300));
+    const pyTable = rd(fx('table_doc.docx'), ['--offset', '4', '--limit', '3'], { READ_DOC_NO_WORKER: '1' });
+    check('worker/python docx 段落编号与 offset 语义一致', pyTable.status === 0 && pyTable.out.includes('段落 7 + 表格 1 = 8 块') && pyTable.out.includes('[4] P04') && pyTable.out.includes('[5] P05') && !pyTable.out.includes('T00') && !pyTable.out.includes('[8] P04'), pyTable.text.slice(0, 400));
+    const toW = rd(fx('table_only.docx'));
+    const toP = rd(fx('table_only.docx'), [], { READ_DOC_NO_WORKER: '1' });
+    check('仅表格 docx 默认出表格且不误报 offset 越界（worker/Python 一致）', toW.status === 0 && toW.out.includes('ONLYA') && !toW.out.includes('超出范围') && toP.status === 0 && toP.out.includes('ONLYA') && !toP.out.includes('超出范围'), toW.text.slice(0, 300));
     for (const lim of [2, 3]) {
       const w = walk(fx('table_doc.docx'), lim);
       check('table_doc 逐页续读 limit' + lim + '：11 个内容各恰好一次', markers.every((m) => count(w.all, m) === 1), markers.map((m) => m + ':' + count(w.all, m)).join(' '));
@@ -421,6 +437,8 @@ print('fixtures ok')
     check('多行单元格 --grep 命中正常', mlg.status === 0 && mlg.text.includes('命中') && mlg.text.includes('第一行'), mlg.text.slice(0, 300));
     const ho = rd(fx('header_only.csv'));
     check('只有表头的 csv 报 0 行数据并保留表头', ho.status === 0 && ho.out.includes('列A') && ho.text.includes('内容为空'), ho.text.slice(0, 300));
+    const hop = rd(fx('header_only.csv'), [], { READ_DOC_NO_WORKER: '1' });
+    check('仅表头 CSV Python 回退报空而非 offset 越界', hop.status === 0 && hop.text.includes('内容为空') && hop.text.includes('另有表头') && !hop.text.includes('超出范围'), hop.text.slice(0, 300));
     const zc = rd(fx('empty.csv'));
     check('0 字节 csv 报内容为空退出 0', zc.status === 0 && zc.text.includes('内容为空'), zc.text.slice(0, 300));
     const g1 = rd(fx('mix.csv'), ['--grep', 'alpha']);

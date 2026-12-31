@@ -56,7 +56,16 @@ if (argv[0].startsWith('-')) {
   const usage = '用法: node scripts/read-doc.mjs <文件路径> [--offset N] [--limit N] [--raw] [--no-dedup] [--grep 关键词] [--sheet 工作表名] [--ocr]';
   for (let i = 1; i < argv.length; i++) {
     const a = argv[i];
-    if (valueFlags.has(a)) { i++; continue; }
+    if (valueFlags.has(a)) {
+      if (i + 1 >= argv.length) {
+        if (a === '--grep') console.error('参数 --grep 后面缺少关键词');
+        else if (a === '--sheet') console.error('参数 --sheet 后面缺少工作表名');
+        else console.error('参数 ' + a + ' 后面缺少数值');
+        process.exit(2);
+      }
+      i++;
+      continue;
+    }
     if (boolFlags.has(a)) continue;
     if (a.startsWith('-')) console.error('未知参数: ' + a + '\n' + usage);
     else console.error('多余的位置参数: ' + a + '（文件路径只取第一个参数，其余必须是选项）');
@@ -83,7 +92,12 @@ function getNumArg(name, def, min) {
     console.error('参数 ' + name + ' 需要数字，收到: ' + JSON.stringify(raw));
     process.exit(2);
   }
-  return Math.max(min, Math.trunc(n));
+  const t = Math.trunc(n);
+  if (!Number.isSafeInteger(t)) {
+    console.error('参数 ' + name + ' 超出安全整数范围: ' + JSON.stringify(raw) + '（最大 ' + Number.MAX_SAFE_INTEGER + '）');
+    process.exit(2);
+  }
+  return Math.max(min, t);
 }
 
 const OFFSET = getNumArg('--offset', 1, 1);
@@ -222,18 +236,37 @@ function applyOcrToPdfPages(pdfPath, data) {
 // 它不可用时静默回退 python —— 不因为 worker 缺了就让整个工具瘫掉。
 let workerUsed = null;
 const workerPath = findWorker();
-// worker docx 分页以「整个表格行」为最小单位：起点退回行首、终点扩到行尾，
-// 避免把表格行切成半截。
-function sliceWorkerDocxItems(items, offset, limit) {
-  const n = items.length;
-  const isCell = (it) => it && it.table !== undefined && it.row !== undefined;
-  const sameRow = (a, b) => isCell(a) && isCell(b) && a.table === b.table && a.row === b.row;
-  if (offset > n) return { items: [], nextOffset: null };
-  let s = Math.max(0, offset - 1);
-  while (s > 0 && sameRow(items[s - 1], items[s])) s--;
-  let e = Math.min(n, s + limit);
-  while (e > 0 && e < n && sameRow(items[e - 1], items[e])) e++;
-  return { items: items.slice(s, e), nextOffset: e < n ? e + 1 : null };
+// worker docx 与 python 回退统一语义：只给正文段落编号，表格单元格不占段号；
+// 表格整体挂在前面第 k 段所在页（开头表格归第一页；末尾表格归最后段落页）。
+function buildWorkerDocxModel(items) {
+  const seq = [];
+  let paraNo = 0;
+  let tblSeen = 0;
+  let curTbl = null;
+  let curRow = null;
+  const startRow = (it) => {
+    curRow = { rowNo: curTbl.rows.length + 1, row: it.row, cells: [] };
+    curTbl.rows.push(curRow);
+  };
+  for (const it of items || []) {
+    const isCell = it && it.table !== undefined && it.row !== undefined;
+    if (!isCell) {
+      curTbl = null;
+      curRow = null;
+      paraNo++;
+      seq.push({ kind: 'p', paraNo, text: String(it.text || ''), block: it.block });
+      continue;
+    }
+    if (!curTbl || curTbl.table !== it.table) {
+      tblSeen++;
+      curTbl = { kind: 'table', tableNo: tblSeen, table: it.table, afterPara: paraNo, rows: [] };
+      curRow = null;
+      seq.push(curTbl);
+    }
+    if (!curRow || curRow.row !== it.row) startRow(it);
+    curRow.cells.push({ cell: it.cell, text: String(it.text || '') });
+  }
+  return { items: seq, npara: paraNo, ntbl: tblSeen, total: paraNo + tblSeen };
 }
 if (workerPath && WORKER_EXTS.has(ext)) {
   // --raw / --grep 要整份；docx 分页也要先整份拿到，才能在表格行边界上切页。
@@ -298,17 +331,14 @@ if (workerPath && WORKER_EXTS.has(ext)) {
   }
 
   if (collected !== null && firstPage !== null) {
-    let pageItems = collected;
-    let pageNext = fetchAll ? null : firstPage.nextOffset;
-    if (ext === '.docx' && !wantAll) {
-      const sliced = sliceWorkerDocxItems(collected, OFFSET, LIMIT);
-      pageItems = sliced.items;
-      pageNext = sliced.nextOffset;
-    }
+    const pageItems = collected;
+    const pageNext = fetchAll ? null : firstPage.nextOffset;
+    const docxModel = ext === '.docx' ? buildWorkerDocxModel(collected) : null;
     workerUsed = {
       ...firstPage,
       items: pageItems,
-      total,
+      docxModel,
+      total: docxModel ? docxModel.total : total,
       status,
       partialReason,
       nextOffset: pageNext,
@@ -338,30 +368,34 @@ if (workerPath && WORKER_EXTS.has(ext)) {
   }
 }
 
-function renderWorkerDocx(d) {
-  // worker 的 items 已带 block 序号；表格段落带 table/row/cell 坐标。
-  // 表格按「表-行」聚合，每行前空一行，行内单元格缩进列出。
+function renderWorkerDocxModel(model, offset, limit, raw) {
+  // 段落序号只算正文段落；表格按「表-行」聚合，整体挂在前面第 k 段所在页。
+  const windowEnd = offset + limit - 1;
   const out = [];
-  let lastKey = null;
-  for (const it of d.items || []) {
-    const isCell = it.table !== undefined && it.row !== undefined;
-    if (isCell) {
-      const key = it.table + ':' + it.row;
-      if (key !== lastKey) {
-        out.push('');
-        out.push('--- 表格 ' + it.table + ' · 第 ' + it.row + ' 行 ---');
-        lastKey = key;
-      }
-      out.push('    列' + it.cell + ': ' + (it.text || ''));
-    } else {
-      if (lastKey !== null) out.push('');
-      lastKey = null;
+  let lastTable = false;
+  for (const it of model.items || []) {
+    if (it.kind === 'p') {
+      if (!(raw || (it.paraNo >= offset && it.paraNo <= windowEnd))) continue;
+      if (lastTable) out.push('');
+      lastTable = false;
       const text = String(it.text || '');
-      const head = '[' + it.block + '] ';
+      const head = '[' + it.paraNo + '] ';
       out.push(head + text.replace(/\r?\n/g, '\n' + ' '.repeat(head.length)));
+    } else if (it.kind === 'table') {
+      const inWindow = raw
+        || (it.afterPara >= offset && it.afterPara <= windowEnd)
+        || (it.afterPara === 0 && offset === 1);
+      if (!inWindow) continue;
+      for (const row of it.rows) {
+        out.push('');
+        out.push('--- 表格 ' + it.tableNo + ' · 第 ' + row.rowNo + ' 行 ---');
+        for (const cell of row.cells) out.push('    列' + cell.cell + ': ' + cell.text);
+      }
+      lastTable = true;
     }
   }
-  return out;
+  const nextOffset = (!raw && offset <= model.npara && windowEnd < model.npara) ? windowEnd + 1 : null;
+  return { lines: out, nextOffset };
 }
 
 /** 单元格内的换行压成 ⏎，保证「一行一个记录」的输出格式不被撑断（与 --grep 一致）。 */
@@ -378,33 +412,21 @@ function renderWorkerTable(d) {
   return out;
 }
 
-// worker 的 docx items 是「每个单元格一条」，按 段落 / 表格行 归成检索记录。
-function workerDocxRecords(d) {
+// 用统一后的段落/表格模型生成检索记录；段落号与 Python 回退一致。
+function workerDocxRecords(model) {
   const recs = [];
-  let curKey = null;
-  let curTable = null;
-  let curRow = null;
-  let curCells = [];
-  const flush = () => {
-    if (curKey !== null) {
-      recs.push({ label: '表格 ' + curTable + ' 行 ' + curRow, text: curCells.join(' | ') });
-      curKey = null;
-      curTable = null;
-      curRow = null;
-      curCells = [];
-    }
-  };
-  for (const it of d.items || []) {
-    if (it.table !== undefined && it.row !== undefined) {
-      const key = it.table + ':' + it.row;
-      if (key !== curKey) { flush(); curKey = key; curTable = it.table; curRow = it.row; }
-      curCells.push(String(it.text || ''));
-    } else {
-      flush();
-      recs.push({ label: '[' + it.block + ']', text: String(it.text || '') });
+  for (const it of model.items || []) {
+    if (it.kind === 'p') {
+      recs.push({ label: '[' + it.paraNo + ']', text: it.text });
+    } else if (it.kind === 'table') {
+      for (const row of it.rows) {
+        recs.push({
+          label: '表格 ' + it.tableNo + ' 行 ' + row.rowNo,
+          text: row.cells.map((c) => String(c.text || '')).join(' | '),
+        });
+      }
     }
   }
-  flush();
   return recs;
 }
 
@@ -526,17 +548,22 @@ out_path = sys.argv[2]
 ext = sys.argv[3]
 no_dedup = len(sys.argv) > 4 and sys.argv[4] == "1"
 read_mode = sys.argv[5] if len(sys.argv) > 5 else "full"
+arg_error = None
 try:
     py_offset = int(sys.argv[6]) if len(sys.argv) > 6 else 1
-except Exception:
-    py_offset = 1
-try:
     py_limit = int(sys.argv[7]) if len(sys.argv) > 7 else 200
-except Exception:
+except Exception as e:
+    arg_error = "参数解析失败（--offset / --limit 需要整数）: %s" % e
+    py_offset = 1
     py_limit = 200
 sheet_name = sys.argv[8] if len(sys.argv) > 8 and sys.argv[8] else None
 
 result = {"ok": False, "kind": None, "total": 0, "items": [], "meta": {}, "error": None}
+if arg_error:
+    result["error"] = arg_error
+    with open(out_path, "w", encoding="utf-8") as f:
+        json.dump(result, f, ensure_ascii=False)
+    sys.exit(0)
 
 def _has_nested(tbl):
     """这个表里有没有嵌套表（有的话要提前声明，别假装读全了）。"""
@@ -833,28 +860,36 @@ if (workerUsed) {
   console.log('[read-doc] ' + path.basename(target) + '  (native: dsh-ops worker)');
 
   if (ext === '.docx') {
+    const model = d.docxModel || buildWorkerDocxModel(d.items || []);
     // 空文档要单独说，不能落到「offset 超出范围」那句里 —— 那是两回事
-    if (!d.total || d.total === 0) {
+    if (!model.total || model.total === 0) {
       console.log('文档可读，但内容为空（共 0 个段落）。这不是读取失败。');
       process.exit(0);
     }
     console.log(
-      '类型: docx   段落 ' + d.total + ' 块   大小: ' + stat.size + ' B'
+      '类型: docx   段落 ' + model.npara + ' + 表格 ' + model.ntbl + ' = ' + model.total + ' 块   大小: ' + stat.size + ' B'
     );
     if (d.status === 'partial') {
       console.log('\n⚠️ 没读全：' + (d.partialReason || '部分内容无法解析'));
       console.log('   已读到的内容在下面，缺失部分请换工具或人工核对。');
     }
     if (GREP) {
-      grepRecords(workerDocxRecords(d), GREP);
+      grepRecords(workerDocxRecords(model), GREP);
       process.exit(0);
     }
     console.log('');
-    renderWorkerDocx(d).forEach((l) => console.log(l));
-    if (!RAW && d.nextOffset && d.nextOffset <= d.total) {
-      console.log('\n--- 还有 ' + (d.total - d.nextOffset + 1) + ' 段没显示，接着读用 --offset ' + d.nextOffset + ' ---');
-    } else if (!RAW && OFFSET > d.total) {
-      console.log('\n--offset ' + OFFSET + ' 超出范围：本文件只有 ' + d.total + ' 段，--offset 从 1 开始。');
+    const view = renderWorkerDocxModel(model, OFFSET, LIMIT, RAW);
+    view.lines.forEach((l) => console.log(l));
+    if (!RAW) {
+      if (model.npara === 0) {
+        if (OFFSET > 1) {
+          console.log('\n--offset ' + OFFSET + ' 超出范围：本文件没有段落（只有 ' + model.ntbl + ' 个表格），--offset 从 1 开始。');
+        }
+      } else if (OFFSET > model.npara) {
+        console.log('\n--offset ' + OFFSET + ' 超出范围：本文件只有 ' + model.npara + ' 段，--offset 从 1 开始。');
+      } else if (view.nextOffset) {
+        console.log('\n--- 还有 ' + (model.npara - view.nextOffset + 1) + ' 段没显示，接着读用 --offset ' + view.nextOffset + ' ---');
+      }
     }
   } else {
     const hasHeaderCols = d.columns && d.columns.length;
@@ -1119,7 +1154,9 @@ if (data.kind === 'xlsx') {
   });
   if (!RAW) {
     const endIdx = start + slice.length;
-    if (slice.length === 0) {
+    if (rows.length === 0) {
+      console.log('\n文档可读，但内容为空（共 0 行数据' + (cols.length ? '，另有表头' : '') + '）。这不是读取失败。');
+    } else if (slice.length === 0) {
       console.log('\n--offset ' + OFFSET + ' 超出范围：本文件只有 ' + rows.length + ' 行数据，--offset 从 1 开始。');
     } else if (endIdx < rows.length) {
       console.log('\n--- 还有 ' + (rows.length - endIdx) + ' 行没显示，接着读用 --offset ' + (endIdx + 1) + ' ---');

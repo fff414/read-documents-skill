@@ -28,7 +28,7 @@ jobs:
       - name: Quick self-check
         run: node scripts/selfcheck.mjs
 
-      - name: Strict regression (144 tests)
+      - name: Strict regression (150 tests)
         run: node scripts/strictcheck.mjs
 
       - name: Package release zip and checksum
