@@ -93,7 +93,7 @@ node scripts/read-doc.mjs ~/Desktop/data.csv --offset 2 --limit 50
 ```bash
 cd "$HOME/.agents/skills/read-documents"
 node scripts/selfcheck.mjs     # ~1.5–2 s; 19 pass / 0 fail when external samples are absent
-node scripts/strictcheck.mjs   # adversarial regression: 150 pass / 0 fail, ~30–60 s; creates and removes its own fixtures
+node scripts/strictcheck.mjs   # adversarial regression: 151 pass / 0 fail, ~30–60 s; creates and removes its own fixtures
 ```
 
 `selfcheck` skips docx/pdf sample tests when no samples are provided. Set `READ_DOC_TEST_DOCX` and `READ_DOC_TEST_PDF` to local real files to additionally verify sample reads and `--grep`. `strictcheck` needs test-only Pillow: install with `pip install -r requirements-dev.txt` before running it (CI uses the same file).
@@ -129,7 +129,7 @@ read-documents-skill/
 │  ├─ read-doc.mjs          main script (reading + pagination + dedup + --grep)
 │  ├─ worker-doc.mjs        calls the dsh-ops worker
 │  ├─ selfcheck.mjs         quick self-check
-│  ├─ strictcheck.mjs       adversarial regression (150 tests)
+│  ├─ strictcheck.mjs       adversarial regression (151 tests)
 │  ├─ ocr-pdf-win.ps1       optional Windows OCR helper (PowerShell 5.1 + WinRT)
 │  ├─ verify-worker.mjs     verifies the bundled worker against provenance / an upstream copy
 │  ├─ sync-worker.mjs       syncs a newer worker from a profile

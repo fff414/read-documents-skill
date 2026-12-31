@@ -212,6 +212,9 @@ try:
     font = ImageFont.truetype('C:/Windows/Fonts/arial.ttf', 72)
     dr.text((60, 120), 'OCR HELLO 2026', fill='black', font=font)
     im.save(P('scan_ocr.pdf'), 'PDF', resolution=150.0)
+    im2 = Image.new('RGB', (1100, 380), 'white')
+    ImageDraw.Draw(im2).text((60, 120), 'HELLO WORLD', fill='black', font=font)
+    im2.save(P('hello_ocr.pdf'), 'PDF', resolution=150.0)
 except Exception as e:
     print('GEN_PY scan_ocr fixture failed: ' + str(e), file=sys.stderr)
 
@@ -535,6 +538,8 @@ print('fixtures ok')
     check('图片型 PDF --ocr 输出 [OCR]（无 OCR 语言包时明确报错）', ocrWorks || ocrNoLang, ocrImg.text.slice(0, 300));
     const ocrGrep = rd(fx('scan_ocr.pdf'), ['--ocr', '--grep', 'HELLO']);
     check('--ocr + --grep 检索 OCR 文本', ocrWorks ? (ocrGrep.status === 0 && ocrGrep.text.includes('命中') && ocrGrep.out.includes('HELLO')) : (ocrGrep.status === 1 && ocrGrep.err.includes('OCR 失败')), ocrGrep.text.slice(0, 300));
+    const ocrMarker = rd(fx('hello_ocr.pdf'), ['--ocr', '--grep', 'OCR']);
+    check('OCR 标记 [OCR] 不参与 --grep 匹配', ocrMarker.status === 0 ? ocrMarker.text.includes('没有命中') : (ocrMarker.status === 1 && ocrMarker.err.includes('OCR 失败')), ocrMarker.text.slice(0, 300));
   }
 
   console.log('== 7. 错配文件头 / 损坏文件必须失败 ==');

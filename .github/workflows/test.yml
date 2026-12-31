@@ -29,7 +29,7 @@ jobs:
       - name: Quick self-check
         run: node scripts/selfcheck.mjs
 
-      - name: Strict regression (150 tests)
+      - name: Strict regression (151 tests)
         run: node scripts/strictcheck.mjs
 
       - name: Strict regression without pypdfium2 (pypdf fallback)

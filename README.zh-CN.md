@@ -90,7 +90,7 @@ node scripts/read-doc.mjs ~/Desktop/数据.csv --offset 2 --limit 50
 ```bash
 cd "$HOME/.agents/skills/read-documents"
 node scripts/selfcheck.mjs     # 约 1.5–2 秒；无外部样例时 19 通过 / 0 失败
-node scripts/strictcheck.mjs   # 对抗性回归：150 通过 / 0 失败，约 30–60 秒，自动生成临时样本跑完即删
+node scripts/strictcheck.mjs   # 对抗性回归：151 通过 / 0 失败，约 30–60 秒，自动生成临时样本跑完即删
 ```
 
 `selfcheck` 会自动跳过没有提供的 docx / pdf 样例；可设 `READ_DOC_TEST_DOCX`、`READ_DOC_TEST_PDF` 指向本地真实文件来额外验证样例读取与 `--grep`。`strictcheck` 需要测试专用的 Pillow：先执行 `pip install -r requirements-dev.txt`（CI 使用同一文件）。
@@ -126,7 +126,7 @@ read-documents-skill/
 │  ├─ read-doc.mjs          主脚本（读取 + 分页 + 去重 + --grep + --sheet）
 │  ├─ worker-doc.mjs        调 dsh-ops worker
 │  ├─ selfcheck.mjs         快速自检
-│  ├─ strictcheck.mjs       对抗性回归（150 项）
+│  ├─ strictcheck.mjs       对抗性回归（151 项）
 │  ├─ ocr-pdf-win.ps1       可选 Windows OCR 辅助脚本（PowerShell 5.1 + WinRT）
 │  ├─ verify-worker.mjs     校验内置 worker 与 provenance / 上游副本是否一致
 │  ├─ sync-worker.mjs       从 profile 同步新版 worker

@@ -12,7 +12,7 @@ SECURITY.md                  安全说明：worker 校验、禁用方式与问�
 scripts/read-doc.mjs         主脚本：读取 + 分页 + 去重 + --grep + 输出
 scripts/worker-doc.mjs       调 dsh-ops 原生 worker（findWorker / callWorker）
 scripts/selfcheck.mjs        一键自检（19 项，无外部样例时；同时提供 DOCX+PDF 样例时 23 项；约 1.5–2 秒）
-scripts/strictcheck.mjs      对抗性回归（150 项，自动生成临时样本、跑完即删；约 60 秒）
+scripts/strictcheck.mjs      对抗性回归（151 项，自动生成临时样本、跑完即删；约 60 秒）
 scripts/verify-worker.mjs    校验内置 worker 与 provenance / 上游副本一致
 scripts/sync-worker.mjs      检查并同步 profile 里的新版 worker（默认只读，--apply 才改）
 scripts/ocr-pdf-win.ps1      可选 --ocr 的 Windows PowerShell 5.1 WinRT 辅助脚本
@@ -61,13 +61,13 @@ node scripts/sync-worker.mjs --apply
 
 ```bash
 node scripts/selfcheck.mjs     # 19 项（无外部样例）/ 23 项（同时提供 DOCX+PDF 样例），约 1.5–2 秒
-node scripts/strictcheck.mjs   # 150 项，约 60 秒（自动生成临时样本、跑完即删）
+node scripts/strictcheck.mjs   # 151 项，约 60 秒（自动生成临时样本、跑完即删）
 ```
 
 - **selfcheck**：语法、参数错误码、worker/python 探测、DOCX / PDF 样例读取（环境变量提供时）、临时残留、worker 来源与 DSH 适配体检。所有独立子进程并发（并发上限 6），仍走文件 fd。
 - **strictcheck 覆盖**：参数严格校验（含超出安全整数范围的 `--offset/--limit`、末尾缺值的选项）；worker/Python docx 统一段落编号与分页语义（`段落+表格=块` 文件头、表格挂前一段所在页、不切半表格行、仅表格 docx）；python 回退 docx（嵌套表/合并格按 `_tc` 去重/相邻同文独立格/drawing）与分页不变量；csv/tsv 编码（GBK、UTF-16、单字段 140000 字符、多行单元格、UTF-8 超长字段触发 worker output-budget 截断时回退 Python、仅表头 csv Python 回退报空）；`--grep` 边界（含 xlsx 忽略 limit/offset 的全量检索）；xlsx 跨表全局行号、窗口化分页、合并单元格/日期/无缓存公式、`--sheet`（选表/带空格表名/缺表/非 xlsx/与 offset/limit/raw/grep 组合）；PDF 空白页/窗口化分页与部分读取提示/加密/越界/强制 pypdf 回退、整份/所读页全空时的扫描件+不做 OCR 指引、`--ocr`（非 PDF 退出 2、合成图片 PDF 得 `[OCR]`/`HELLO` 或明确 OCR 报错、`--ocr + --grep`）；错配文件头/损坏文件；无 worker 回退与 `READ_DOC_NO_WORKER=1` 强制 Python；`sync-worker` 隔离假环境（升级/不降级/未知版本）；只读与残留。
 - 改动技能后必须先跑这两条，全绿再交付；改前在备份目录留备份。
-- **CI**：`.github/workflows/test.yml` 在 `windows-latest` 上用 `pip install -r requirements-dev.txt` 安装依赖，先跑 `selfcheck` + `strictcheck`（150 项，优先 PDFium），再卸载 `pypdfium2` 重跑 `strictcheck` 验证全量 pypdf 回退；推送到 `main` 或 PR 时触发。发布 workflow 也用 `requirements-dev.txt` 安装依赖。
+- **CI**：`.github/workflows/test.yml` 在 `windows-latest` 上用 `pip install -r requirements-dev.txt` 安装依赖，先跑 `selfcheck` + `strictcheck`（151 项，优先 PDFium），再卸载 `pypdfium2` 重跑 `strictcheck` 验证全量 pypdf 回退；推送到 `main` 或 PR 时触发。发布 workflow 也用 `requirements-dev.txt` 安装依赖。
 - **发布**：推一个**新版本 tag**（如 `v1.0.1`）会触发 `.github/workflows/release.yml`：先跑 `selfcheck` + `strictcheck`，再打包 `read-documents-skill.zip` 与 `SHA256SUMS.txt`，自动创建/更新对应 GitHub Release。不要强推旧 tag；每次改动发新版本号。
 
 ## 实现说明

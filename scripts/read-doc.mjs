@@ -448,7 +448,9 @@ function grepRecords(records, kw) {
   const compactNeedle = compact(needle);
   const hits = [];
   records.forEach((r, i) => {
-    const text = String(r.text || '');
+    const rawText = String(r.text || '');
+    // Display keeps the [OCR] markers, but matching must not see them as document text.
+    const text = r.ocr ? rawText.replace(/(^|\n)\[OCR\]\s*/g, '$1') : rawText;
     if (text.toLowerCase().includes(needle)) { hits.push(i); return; }
     // OCR lines may contain inserted spaces (e.g. "TW O"); only OCR-marked records
     // get a whitespace-insensitive fallback so ordinary text matching is unchanged.
