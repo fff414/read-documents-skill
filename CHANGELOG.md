@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.1.3
+
+- Fixed `--grep` on OCR pages matching the `[OCR]` display marker itself: OCR records now strip line-leading `[OCR]` markers for matching only (display output still keeps them); searching `OCR` no longer matches every OCR page unless the recognized text actually contains it. Added regression test (`hello_ocr.pdf`); `strictcheck` 150 → 151.
+
 ## v1.1.2
 
 - DOCX worker pagination: unified paragraph numbering with the Python fallback — only body paragraphs consume paragraph numbers (`[N]`, `--offset`/`--limit`, `--grep` labels); table cells no longer count as blocks; tables attach to the preceding paragraph's page; header reports `段落 n + 表格 m = n+m 块`; table-only documents display normally without a false out-of-range message.
